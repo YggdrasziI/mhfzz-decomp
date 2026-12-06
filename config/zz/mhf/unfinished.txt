@@ -1,31 +1,11 @@
 # Functions of src/mhf that are not identical yet: <address>  # what differs
 # tools/link_compare.py --check fails when a function missing here differs, and when
 # one listed here is identical.
-00401138  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-004011B2  # C++ library template code generated in the launcher: 3 instructions differ, not analysed
-0040143A  # C++ library template code generated in the launcher: 10 instructions differ, not analysed
-004014D0  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00402242  # str() gets the stream in another register (0x40336A), twice
-00402461  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00402534  # WinMain: one instruction, str() gets the stream in another register (0x40336A)
-00402F19  # C++ library template code generated in the launcher: 4 instructions differ, not analysed
-00402FFE  # C++ library template code generated in the launcher: 2 instructions differ, not analysed
-00403062  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-004032D8  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-0040332B  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-0040336A  # C++ library template code generated in the launcher: 3 instructions differ, not analysed
-00403A70  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00403AA8  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00403BD9  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00403D02  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00403D53  # C++ library template code generated in the launcher: 3 instructions differ, not analysed
-00404695  # C++ library template code generated in the launcher: 2 instructions differ, not analysed
-004046CD  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-004052B6  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00405648  # C++ library template code generated in the launcher: 2 instructions differ, not analysed
-004056E4  # C++ library template code generated in the launcher: 3 instructions differ, not analysed
-0040586C  # C++ library template code generated in the launcher: 7 instructions differ, not analysed
-004059C6  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00405B79  # C++ library template code generated in the launcher: 6 instructions differ, not analysed
-00403C09  # C++ library template code generated in the launcher: this and the result pointer arrive the other way round (all its callers are in the sources)
-00401E6F  # same instructions; the constant 1 is kept in ebx where the original uses edi (source forms tried change nothing)
+0040143A  # ctype<char>::_Getcat (library template code): two registers swapped
+004014D0  # ctype<char>::_Init (library template code): 1 instruction
+0040162F  # system_error constructor (library template code): the original gets the category in eax and this in esi
+0040169E  # ios_base::clear (library template code): depends on 0x40162F
+00401E6F  # the constant 1 is kept in ebx, in edi in the original
+00403062  # basic_streambuf destructor (library template code): the original calls the locale destructor, ours has it inline
+00405648  # use_facet<ctype<char>> (library template code): one register
+00405A65  # _Allocate<char> (library template code): 3 instructions

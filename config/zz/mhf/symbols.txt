@@ -17,11 +17,11 @@
 0040174F function ?getloc@ios_base@std@@QBE?AVlocale@2@XZ
 0040332B function ??1?$basic_ostringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@UAE@XZ
 00403A70 function ??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@PAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z
-00403AA8 function ?clear@?$basic_ios@DU?$char_traits@D@std@@@std@@QAEXH_N@Z
+00403AA8 function ?clear@?$basic_ios@DU?$char_traits@D@std@@@std@@QAEXH_N@Z free
 00403ADD function ?sputc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QAEHD@Z
 00403BD9 function ??0?$basic_stringbuf@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@H@Z
 00403D02 function ??0sentry@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@AAV12@@Z
-00403D53 function ??1sentry@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@XZ
+00403D53 function ??1sentry@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@XZ free
 004059C6 function ??$use_facet@V?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@@std@@YAABV?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@0@ABVlocale@0@@Z
 00409B16 function __EH_epilog3_GS
 0043DA60 data ??_7?$basic_ios@DU?$char_traits@D@std@@@std@@6B@
@@ -41,9 +41,9 @@
 004495F8 data ?_Psave@?$_Facetptr@V?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@@std@@2PBVfacet@locale@2@B
 00449C2C data ?id@?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@2V0locale@2@A
 00401138 function ??0_Locinfo@std@@QAE@PBD@Z
-004011B2 function ??1_Locinfo@std@@QAE@XZ
+004011B2 function ??1_Locinfo@std@@QAE@XZ free
 00401361 function ??0locale@std@@QAE@XZ
-00401773 function ?_Init@ios_base@std@@IAEXXZ
+00401773 function ?_Init@ios_base@std@@IAEXXZ free
 00403062 function ??1?$basic_streambuf@DU?$char_traits@D@std@@@std@@UAE@XZ
 00403CC9 function ?_Tidy@?$basic_stringbuf@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@IAEXXZ
 004052F7 function ?_Init@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAEXXZ
@@ -69,3 +69,47 @@
 00405D9A function ??1Unk00449600@@QAE@XZ
 00439F6C function ??__Fobject@?1??func_00405E60@@YAHXZ@YAXXZ
 00439ED0 function __ehhandler$?func_00402242@@YAHH@Z
+# std::string members that keep the standard calling convention in the original (this in
+# ecx, stack arguments, `ret n`) although every caller left in the image is whole-program
+# code. `pinned`: a native caller is always added for them (notes/COMPILER.md).
+00404511 function ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@@Z pinned
+00404524 function ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z pinned
+00405136 function ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z pinned
+0040520C function ?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE_NI_N@Z pinned
+00405270 function ?_Inside@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE_NPBD@Z pinned
+004044ED function ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBDI@Z free
+004054E5 function ?erase@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@II@Z pinned
+0040396B function ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@$$QAV12@@Z free
+00406B3E function ?_Xlength_error@std@@YAXPBD@Z
+00406B8B function ?_Xout_of_range@std@@YAXPBD@Z
+00439A44 function __ehhandler$??1_Locinfo@std@@QAE@XZ
+00439AD1 function __ehhandler$??0_Locinfo@std@@QAE@PBD@Z
+00439B35 function __ehhandler$?_Getcat@?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@SAIPAPBVfacet@locale@2@PBV42@@Z
+00439B7B function __ehhandler$??$use_facet@V?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@@std@@YAABV?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@0@ABVlocale@0@@Z
+00439BBC function __ehhandler$??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAE@XZ
+00439CAC function __ehhandler$?str@?$basic_stringbuf@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@XZ
+00439CD9 function __ehhandler$??0?$basic_stringbuf@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@H@Z
+00439CFF function __ehhandler$??1?$basic_ostringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@UAE@XZ
+00439D24 function __ehhandler$?_Getcat@?$ctype@D@std@@SAIPAPBVfacet@locale@2@PBV42@@Z
+00439D47 function __ehhandler$??$use_facet@V?$ctype@D@std@@@std@@YAABV?$ctype@D@0@ABVlocale@0@@Z
+00439D6A function __ehhandler$?widen@?$basic_ios@DU?$char_traits@D@std@@@std@@QBEDD@Z
+00439DA8 function __ehhandler$??1sentry@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@XZ
+00439DCB function __ehhandler$??0sentry@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@AAV12@@Z
+00439DF8 function __ehhandler$??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QAEAAV01@H@Z
+00439E1D function __ehhandler$??$?6U?$char_traits@D@std@@@std@@YAAAV?$basic_ostream@DU?$char_traits@D@std@@@0@AAV10@D@Z
+00439E42 function __ehhandler$??$?6U?$char_traits@D@std@@@std@@YAAAV?$basic_ostream@DU?$char_traits@D@std@@@0@AAV10@PBD@Z
+00439E5D function __ehhandler$??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@PAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z
+00439E9F function __ehhandler$??0?$basic_ostringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@H@Z
+0040169E function ?clear@ios_base@std@@QAEXH_N@Z free
+00404662 function ?_Osfx@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAEXXZ free
+004047B4 function ??1_Sentry_base@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@XZ free
+00406F37 function ?uncaught_exception@std@@YA_NXZ
+00439D85 function __ehhandler$?_Osfx@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAEXXZ
+00405561 function ?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEXII@Z pinned
+0040162F function ??0system_error@std@@QAE@Verror_code@1@PBD@Z
+004063FA function ?iostream_category@std@@YAABVerror_category@1@XZ
+00439B96 function __ehhandler$?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEXII@Z
+0043DB48 data ??_7failure@ios_base@std@@6B@
+0043F214 data __TI4?AVfailure@ios_base@std@@
+00405A65 function ??$_Allocate@D@std@@YAPADIPAD@Z pinned
+0043DA58 data ??_7ios_base@std@@6B@
