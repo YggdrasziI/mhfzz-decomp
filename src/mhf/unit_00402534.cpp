@@ -6,20 +6,13 @@
 
 #include "mhf/launcher.h"
 
-#pragma warning(disable : 4035)
-// Inlined in WinMain at 0x40279F: returns 1 through inline assembly.
-static int inline_0040279F(void) {
-    __asm { mov eax, 1 }
-}
-#pragma warning(default : 4035)
-
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR line, int show) {
     char path[0x400];
     char dir[0x100];
     char buffer[0x400];
     char ext[0x100];
     char fname[0x100];
-    char drive[4];  // 4 although 3 is passed: with 3 it lands below the copy of line
+    char drive[3];
     Launcher *launcher;
     int result;
     const char *name;
@@ -35,14 +28,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR line, int show)
     if (!func_00401E6F(line)) {
         return -1;
     }
-    launcher = D_00449190;
-    switch (launcher->unkC) {
+    switch (D_00449190->unkC) {
     case 1:
         func_0040247B(D_0043D81C);
         break;
     case 2:
         memset(buffer, 0, 0x400);
-        if (lstrlen(launcher->unk1014) >= 1) {
+        if (lstrlen(D_00449190->unk1014) >= 1) {
             sprintf_s(buffer, 0x400, D_0043D978, D_0043D824, D_00449190->unk814, D_00449190->unk1014,
                       D_00449190->unk1814);
         }
@@ -64,12 +56,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR line, int show)
         break;
     }
     case 4:
-        launcher->unk10 = 0;
-        launcher->unk181C = 1;
+        D_00449190->unk10 = 0;
+        D_00449190->unk181C = 1;
         goto launch;
     case 3:
     case 7:
-        launcher->unk10 = 1;
+        D_00449190->unk10 = 1;
     default:
     launch:
         func_00402100();
@@ -79,15 +71,14 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR line, int show)
             return -1;
         }
         D_00449194 = GetKeyboardLayout(0);
-        if (!inline_0040279F()) {
+        if (!func_00405E60()) {
             return -1;
         }
-        launcher = D_00449190;
-        launcher->unk18B0 = func_00401868;
-        launcher->unk18AC = func_0040187A;
-        launcher->unk18B4 = func_0040188B;
-        launcher->unk1E80 = func_00406016();
-        sprintf_s(buffer, 0x400, D_0043D988, launcher->unk14, D_0043D92C);
+            D_00449190->unk18B0 = func_00401868;
+        D_00449190->unk18AC = func_0040187A;
+        D_00449190->unk18B4 = func_0040188B;
+        D_00449190->unk1E80 = func_00406016();
+        sprintf_s(buffer, 0x400, D_0043D988, D_00449190->unk14, D_0043D92C);
         D_004491E8 = LoadLibraryA(buffer);
         if (D_004491E8 == NULL) {
             func_00401894(0x10, func_004018BF(0x3F8), buffer);

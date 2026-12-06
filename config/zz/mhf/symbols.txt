@@ -68,3 +68,4 @@
 00405D89 function ??0Unk00449600@@QAE@PBD@Z
 00405D9A function ??1Unk00449600@@QAE@XZ
 00439F6C function ??__Fobject@?1??func_00405E60@@YAHXZ@YAXXZ
+00439ED0 function __ehhandler$?func_00402242@@YAHH@Z

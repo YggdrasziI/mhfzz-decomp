@@ -1,0 +1,8 @@
+# Bytes of the target changed after the build (community patches of the dump):
+# <address> <bytes in the target> <bytes before the patch>  # evidence
+# tools/link_compare.py compares the sources with the image as it was before.
+# Evidence for both: the Forward.5 launcher (2012-05-18, another build of the same
+# code) has a call followed by the same test at the first place, and "je" at the
+# second; in the target, 0x405E60 has no caller left. Details: notes/PE.md.
+0040279F B801000000 E8BC360000  # WinMain: "call 0x405E60" replaced by "mov eax, 1"
+00405FC3 77 74                  # 0x405E60: "je" replaced by "ja"
