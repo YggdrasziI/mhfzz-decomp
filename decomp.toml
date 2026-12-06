@@ -1,0 +1,30 @@
+# Project settings read by tools/configure.py and the tools of tools/common
+
+title = "Monster Hunter Frontier ZZ"
+
+# First one is the default version
+versions = [
+    "zz",  # Monster Hunter Frontier Z Zenith, final client (binaries of 2019-09-02)
+]
+
+# The four game binaries (SPEC.md). Work starts with the launcher, mhf.exe.
+[modules.mhf]
+file = "mhf.exe"
+
+[modules.mhl]
+file = "mhl.dll"
+
+[modules.mhfo-hd]
+file = "mhfo-hd.dll"
+
+[modules.mhfo]
+file = "mhfo.dll"
+
+# No [compiler] yet: nothing is proven before the probes (notes/COMPILER.md)
+
+[paths]
+objdiff_cli = "build/tools/objdiff-cli"
+
+# tools/common/check_traces.py: the README's disclosure line
+[traces]
+allow = ["decompile this for me"]

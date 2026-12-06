@@ -1,0 +1,46 @@
+# IDE folders
+.idea/
+.vs/
+*.code-workspace
+
+# Caches
+__pycache__
+.mypy_cache
+.cache/
+
+# Original files (game client, executables, data)
+MHFCT4.1/
+tools.txt
+*.exe
+*.dll
+*.bin
+orig/*/*
+!orig/*/.gitkeep
+
+# Generated assembly (game code)
+asm/
+
+# Build files
+build/
+.ninja_*
+build.ninja
+*.obj
+*.o
+*.pdb
+*.ilk
+*.map
+
+# Downloaded tools
+/objdiff-cli*
+tools/compilers/
+
+# Ghidra projects live outside the repo, but never commit one by accident
+*.gpr
+*.rep/
+
+# Generated files
+objdiff.json
+compile_commands.json
+*.ctx.c
+*.ctx.cpp
+ctx.c
