@@ -1,0 +1,5 @@
+# Names the linker asks for that are not address names: <address> <kind> <linker name>
+# Each is a name the compiler itself emits; the address is where the game's code
+# uses it in the same way (notes/SPLITS.md).
+0044145C data ___security_cookie
+00407541 function @__security_check_cookie@4

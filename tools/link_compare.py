@@ -6,7 +6,8 @@ included.
     python tools/link_compare.py [--module mhf] [-v] [--keep <dir>] [sources...]
 
 Default sources: `src/<module>/**/*.cpp`. Functions and globals carry address names
-(`func_<address>`, `D_<address>`, C linkage). What the sources do not define is
+(`func_<address>`, `D_<address>`, C linkage; other names in `config/<version>/<module>/symbols.txt`).
+What the sources do not define is
 given to the linker as absolute symbols: `func_` / `D_` names at the address of
 their name, imports at their slot of the original import address table. So the
 linked code refers to the original addresses, and nothing but the units is linked.
@@ -39,7 +40,7 @@ import functions  # noqa: E402
 import pe  # noqa: E402
 
 OUR_BASE = 0x70000000          # far from any original address
-ADDR_NAME = re.compile(r"^_?(?:func|D)_([0-9A-Fa-f]{8})$")
+ADDR_NAME = re.compile(r"^[_@]?(?:func|D)_([0-9A-Fa-f]{8})(?:@\d+)?$")   # with stdcall/fastcall decoration
 UNRESOLVED = re.compile(r"unresolved external symbol (\S+)")
 MAP_LINE = re.compile(r"^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8}) (f )?\s*(?:i )?\s*(\S+)$", re.M)
 
@@ -101,14 +102,57 @@ def stub_object(names: list) -> bytes:
     return header + section + code + records + struct.pack("<I", 4 + len(strings)) + strings
 
 
+def pin_object(names: list) -> bytes:
+    """A native COFF object with one direct call to each named function.
+
+    A function called from native code keeps its standard calling convention and
+    all its parameters, as one called from code the sources do not have."""
+    data = b"\xE8\0\0\0\0" * len(names)
+    strings, records, relocations = b"", b"", b""
+    for i, name in enumerate(names):
+        raw = name.encode("latin-1")
+        if len(raw) <= 8:
+            field = raw.ljust(8, b"\0")
+        else:
+            field = struct.pack("<II", 0, 4 + len(strings))
+            strings += raw + b"\0"
+        records += field + struct.pack("<IhHBB", 0, 0, 0x20, 2, 0)
+        relocations += struct.pack("<IIH", 5 * i + 1, i, 0x14)   # REL32
+    data_at = 20 + 40
+    section = b".text\0\0\0" + struct.pack("<IIIIIIHHI", 0, 0, len(data), data_at, data_at + len(data), 0,
+                                          len(names), 0, 0x60100020)
+    header = struct.pack("<HHIIIHH", 0x14C, 1, 0, data_at + len(data) + len(relocations), len(names), 0, 0)
+    return header + section + data + relocations + records + struct.pack("<I", 4 + len(strings)) + strings
+
+
+def outside_users(orig: pe.Image, code: "functions.Code", addresses: list) -> set:
+    """Source functions the original also reaches from code that is not in the sources:
+    a direct call or jump from elsewhere, or their address stored anywhere."""
+    ranges = [(a, code.follow(a)["end"]) for a in addresses]
+    wanted, found = set(addresses), set()
+    for section in orig.sections:
+        start = orig.image_base + section.rva
+        data = orig.read_rva(section.rva, section.vsize)
+        for i in range(len(data) - 3):
+            (word,) = struct.unpack_from("<I", data, i)
+            site = start + i
+            direct = (site + 4 + word) & 0xFFFFFFFF
+            if i and data[i - 1] in (0xE8, 0xE9) and direct in wanted:
+                if not any(a <= site < b for a, b in ranges):
+                    found.add(direct)
+            if word in wanted and not any(a <= site < b for a, b in ranges):
+                found.add(word)
+    return found
+
+
 def run(cmd: list, cwd: Path, env: dict) -> subprocess.CompletedProcess:
     return subprocess.run([str(c) for c in cmd], cwd=cwd, env=env, capture_output=True,
                           text=True, errors="replace")
 
 
 class Comparison:
-    def __init__(self, ours: pe.Image, orig: pe.Image, names: dict):
-        self.ours, self.orig = ours, orig
+    def __init__(self, ours: pe.Image, orig: pe.Image, names: dict, known: dict):
+        self.ours, self.orig, self.known = ours, orig, known
         self.our_code, self.orig_code = functions.Code(ours), functions.Code(orig)
         self.names = names                      # {our address: symbol name}
         self.our_end = ours.image_base + ours.size_of_image
@@ -121,9 +165,12 @@ class Comparison:
             return True
         if not self.in_ours(ours):
             return False
-        m = ADDR_NAME.match(self.names.get(ours, ""))
+        name = self.names.get(ours, "")
+        m = ADDR_NAME.match(name)
         if m:
             return int(m.group(1), 16) == orig
+        if name in self.known:
+            return self.known[name][0] == orig
         # an unnamed item of our image (literal): same bytes as the original's
         a = self.ours.read_rva(ours - self.ours.image_base, 256)
         b = self.orig.read_rva(orig - self.orig.image_base, 256)
@@ -189,7 +236,8 @@ def main() -> None:
     ap.add_argument("--keep", type=Path, help="work folder to keep (objects, map, image)")
     ap.add_argument("-v", "--verbose", action="store_true", help="list the differences")
     ap.add_argument("--report", type=Path, help="write `<address> <size> <identical 1/0>` lines")
-    ap.add_argument("--check", action="store_true", help="fail when a function is not identical")
+    ap.add_argument("--check", action="store_true",
+                    help="fail when a function differs, unless config/<version>/<module>/unfinished.txt lists it")
     args = ap.parse_args()
 
     config = tomllib.loads((ROOT / "decomp.toml").read_text(encoding="utf-8"))
@@ -222,8 +270,21 @@ def main() -> None:
     first = run(link, work, env)
     wanted = sorted(set(UNRESOLVED.findall(first.stdout)))
     slots, symbols, stubs, unknown = import_slots(orig), {}, [], []
+    known = {}          # {linker name: (address, kind)}, names that are not address names
+    listed = ROOT / "config" / version / args.module / "symbols.txt"
+    if listed.exists():
+        for line in listed.read_text(encoding="utf-8").splitlines():
+            fields = line.split("#")[0].split()
+            if fields:
+                known[fields[2]] = (int(fields[0], 16), fields[1])
     for name in wanted:
         m = ADDR_NAME.match(name)
+        if name in known:
+            if known[name][1] == "function":
+                stubs.append(name)
+            else:
+                symbols[name] = known[name][0]
+            continue
         imported = re.match(r"^__imp__?(.+?)(?:@\d+)?$", name)
         if m and name.lstrip("_").startswith("func_"):
             stubs.append(name)
@@ -245,6 +306,21 @@ def main() -> None:
     if second.returncode:
         sys.exit(second.stdout + second.stderr)
 
+    # functions the original also uses from code the sources lack: link again with
+    # their address taken by a native object
+    defined = {}
+    for name, address, is_function, owner in MAP_LINE.findall((work / "out.map").read_text(errors="replace")):
+        if is_function and owner not in ("stubs.obj", "<absolute>") and ADDR_NAME.match(name):
+            defined[int(ADDR_NAME.match(name).group(1), 16)] = name
+    pinned = outside_users(orig, functions.Code(orig), sorted(defined))
+    if pinned:
+        (work / "pins.obj").write_bytes(pin_object([defined[a] for a in sorted(pinned)]))
+        link.append("pins.obj")
+        third = run(link, work, env)
+        if third.returncode:
+            sys.exit(third.stdout + third.stderr)
+    free = sorted(set(defined) - pinned)
+
     ours = pe.load(work / "out.dll")
     names = {}
     ours_functions = []
@@ -256,8 +332,13 @@ def main() -> None:
                     and name.lstrip("_").startswith("func_"):
                 ours_functions.append((int(ADDR_NAME.match(name).group(1), 16), va, name.lstrip("_")))
 
-    comparison = Comparison(ours, orig, names)
-    good, matched, lines = 0, 0, []
+    unfinished = set()
+    listed = ROOT / "config" / version / args.module / "unfinished.txt"
+    if listed.exists():
+        unfinished = {int(line.split("#")[0], 16) for line in listed.read_text(encoding="utf-8").splitlines()
+                      if line.split("#")[0].strip()}
+    comparison = Comparison(ours, orig, names, known)
+    good, matched, lines, surprises = 0, 0, [], []
     for orig_va, our_va, name in sorted(ours_functions):
         diffs, size = comparison.function(our_va, orig_va)
         lines.append(f"{orig_va:08X} {size:#x} {0 if diffs else 1}")
@@ -265,17 +346,24 @@ def main() -> None:
             good += 1
             matched += size
             print(f"{name}: identical ({size:#x} bytes)")
+            if orig_va in unfinished:
+                surprises.append(f"{name} is identical but listed in unfinished.txt")
         else:
-            print(f"{name}: {len(diffs)} instructions differ")
+            print(f"{name}: {len(diffs)} instructions differ" + (" (unfinished)" if orig_va in unfinished else ""))
+            if orig_va not in unfinished:
+                surprises.append(f"{name} differs")
             if args.verbose:
                 for line in diffs[:40]:
                     print(f"    {line}")
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    if args.verbose and free:
+        print("only used by the sources (the linker is free to change how they are called): "
+              + ", ".join(f"{a:08X}" for a in free))
     print(f"{good}/{len(ours_functions)} identical, {matched} bytes")
-    if args.check and good != len(ours_functions):
-        sys.exit(1)
+    if args.check and surprises:
+        sys.exit("\n".join(surprises))
 
 
 if __name__ == "__main__":

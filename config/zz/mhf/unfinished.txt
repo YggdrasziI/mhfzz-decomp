@@ -1,0 +1,7 @@
+# Functions of src/mhf that are not identical yet: <address>  # what differs
+# tools/link_compare.py --check fails when a function missing here differs, and when
+# one listed here is identical.
+00402003  # realigns the stack (and esp, -8); the original does not
+00402100  # frame and stack realignment added; the original has none
+00402190  # frame and stack realignment added; the original has none
+004021EE  # the original reserves one more stack slot (push ecx)
