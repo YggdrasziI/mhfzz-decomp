@@ -23,6 +23,7 @@ The last line is `<identical>/<functions> identical`.
 """
 
 import argparse
+import bisect
 import os
 import re
 import struct
@@ -162,6 +163,7 @@ class Comparison:
         self.unnamed = {}                       # {our symbol with no original address: original target}
         self.statics = {}                       # {our unnamed writable address: original address}
         self.named = {v[0] for v in known.values()}
+        self.starts = sorted(a for a, n in names.items() if not n.startswith("__catch$"))    # catch blocks are inside
 
     def in_ours(self, va: int) -> bool:
         return self.ours.image_base <= va < self.our_end
@@ -203,6 +205,9 @@ class Comparison:
         first = self.our_code.insn(ours_va)
         if first is not None and first.mnemonic == "jmp" and first.operands[0].type == x86.X86_OP_IMM:
             end = ours_va + first.size          # a function that is one jump to another
+        after = bisect.bisect_right(self.starts, ours_va)       # a tail jump forward is not part of it
+        if after < len(self.starts):
+            end = min(end, self.starts[after])
         diffs, off = [], 0
         while ours_va + off < end:
             a = self.our_code.insn(ours_va + off)
@@ -233,8 +238,8 @@ class Comparison:
             oa, ob = a.operands[0], b.operands[0]
             if oa.type == x86.X86_OP_IMM and ob.type == x86.X86_OP_IMM:
                 ta, tb = oa.imm & 0xFFFFFFFF, ob.imm & 0xFFFFFFFF
-                if start <= ta < end:                       # inside the function
-                    return ta - a.address == tb - b.address
+                if start <= ta < end and ta - a.address == tb - b.address:      # inside the function
+                    return True
                 return bytes(a.bytes[:a.size - 4]) == bytes(b.bytes[:b.size - 4]) and \
                     self.same_target(ta, tb)
         ba, bb = bytes(a.bytes), bytes(b.bytes)
@@ -312,12 +317,15 @@ def main() -> None:
     library = set()     # names of library code: a copy the sources generate is not compared
     unpinned = set()    # addresses marked `free`: never given a native caller
     forced = set()      # addresses marked `pinned`: always given one
+    nameless = set()    # `- function <name> pinned`: no address (inlined everywhere), given one too
     for listed in ("runtime_symbols.txt", "symbols.txt"):      # the hand-written list wins
         listed = ROOT / "config" / version / args.module / listed
         if listed.exists():
             for line in listed.read_text(encoding="utf-8").splitlines():
                 fields = line.split("  #")[0].split()
-                if fields and not line.startswith("#"):
+                if fields and fields[0] == "-":
+                    nameless.add(fields[2])
+                elif fields and not line.startswith("#"):
                     known[fields[2]] = (int(fields[0], 16), fields[1])
                     (library.add if listed.name == "runtime_symbols.txt" else library.discard)(fields[2])
                     if "free" in fields[3:]:
@@ -367,13 +375,15 @@ def main() -> None:
         wanted |= missing
     # functions the original also uses from code the sources lack: link again with
     # their address taken by a native object
-    defined = {}
+    defined, extra = {}, set()
     for name, address, is_function, owner in MAP_LINE.findall((work / "out.map").read_text(errors="replace")):
+        if is_function and name in nameless and owner not in ("stubs.obj", "<absolute>"):
+            extra.add(name)
         if is_function and owner not in ("stubs.obj", "<absolute>") and original_address(name) is not None:
             defined[original_address(name)] = name
     pinned = (outside_users(orig, functions.Code(orig), sorted(defined)) - unpinned) | (forced & set(defined))
-    if pinned:
-        (work / "pins.obj").write_bytes(pin_object([defined[a] for a in sorted(pinned)]))
+    if pinned or extra:
+        (work / "pins.obj").write_bytes(pin_object([defined[a] for a in sorted(pinned)] + sorted(extra)))
         link.append("pins.obj")
         third = run(link, work, env)
         if third.returncode:
