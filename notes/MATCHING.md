@@ -44,6 +44,22 @@ through a pointer by the linker, hence the stubs.
 
 ## Techniques
 
+- **Two error blocks, not one** (0x4021EE): `if (!a()) { report(X); return 2; }
+  if (!b()) { report(Y); return 2; }` gives the original's merged tail
+  (`push X` ... `push Y; jmp`); one shared block with a variable does not.
+- **Order of the cases = order of the exception states** (0x402242): the block
+  whose stream gets state 0 comes first in the source.
+- **`switch` with a repeated body** (0x402242): `case 1: A; break; case 8: B; break;
+  default: A;` gives `dec eax; je; sub eax, 7; jne`.
+- **`if` instead of `?:`** (WinMain): `name = A; if (c) name = B;` gives
+  `mov ecx, A; jne; mov ecx, B`.
+- **Local pointer for a global structure** (WinMain): `p = &g; memset(p, 0, n);
+  p->x = v; G = p;` keeps the pointer in a register until the last store.
+- **A name the tool does not know**: `link_compare.py -v` lists the symbols that
+  identical instructions reach, with the original address: add them to
+  `config/zz/mhf/symbols.txt` (`free` when the original passes arguments in
+  registers).
+
 - **Early return for the failure value** (0x401DA7): `if (handle == NULL) return 0;
   CloseHandle(handle); return 1;` lets the compiler return the register that
   already holds zero; `if (handle != NULL) { ...; return 1; } return 0;` emits a

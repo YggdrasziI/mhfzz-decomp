@@ -2,6 +2,7 @@
 
 | Date | Commit | Matched code | Matched functions | Units (matching / total) | Milestone |
 |---|---|---|---|---|---|
+| 2026-12-06 | | 1605 bytes of `mhf.exe` | 24 | 5 / 7 | Flags completed (`/Oi`, `/EHsc`, C++ linkage); 0x402003 and 0x4021EE identical; 12 template functions of the C++ library identical; 26 functions unfinished, WinMain and 0x402242 among them |
 | 2026-12-06 | | 923 bytes of `mhf.exe` | 11 | 4 / 6 | Runtime code named from the libraries (1229 names, `WinMain` proven at 0x402534); `WinMain` written, not identical; 0x402100, 0x402190, 0x40247B identical with it |
 | 2026-12-06 | | 591 bytes of `mhf.exe` | 8 | 3 / 4 | Eight functions identical, four unfinished (stack alignment set by callers not written yet, `config/zz/mhf/unfinished.txt`); `/GS` confirmed; first function with register arguments (0x402091) |
 | 2026-12-06 | | 228 bytes of `mhf.exe` | 4 | 3 / 3 | First source units (`src/mhf/`), identical after a link with `/LTCG` (`tools/link_compare.py`); unit bounds are a guess, the code is not yet put back into the image |

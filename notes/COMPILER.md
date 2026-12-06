@@ -1,10 +1,37 @@
 # Compiler
 
 Status (2026-12-06): Visual C++ 2010 SP1 (`cl.exe` 16.00.40219.01, `link.exe`
-10.00.40219.01) with `/GL /O1 /Oy-` and `link /LTCG` reproduces four functions of
-`mhf.exe` byte for byte ("Probes" below). Proven on those four functions of the
+10.00.40219.01) with `/GL /O1 /Oi /Oy- /EHsc` and `link /LTCG` reproduces 24
+functions of `mhf.exe` ("Flags of the launcher" below; the first four by the
+"Probes"). Proven on those four functions of the
 launcher only: nothing is known yet about the flags of `mhl.dll` and the game DLLs,
 nor about exception handling or floating-point flags. `/GS` is on.
+
+## Flags of the launcher
+
+`/GL /O1 /Oi /Oy- /EHsc`, C++ sources, functions with **C++ linkage**:
+
+- `/Oi`: `operator<<(ostream&, const char*)` at 0x4056E4 has `strlen` inline; with
+  `/O1` alone it is a call. `memset` stays a call in both.
+- `/EHsc` and C++ linkage: 0x402242 has an exception frame (`__EH_prolog3_GS`,
+  states 0 and 1 for its two `std::ostringstream`). Declared `extern "C"` it gets
+  none, since `/EHsc` takes C functions as never throwing; so the launcher's own
+  functions are C++ functions. The address names keep working (`?func_00402242@@YAHH@Z`).
+- WinMain has no exception frame although it holds a stream too, in the original and
+  in ours.
+- **Template code is launcher code.** The stream and string functions of the C++
+  headers are generated in the launcher with the same flags and register
+  conventions of their own; 12 of them are identical so far
+  (`config/zz/mhf/symbols.txt` gives their addresses, found from the calls of
+  identical instructions).
+- **WinMain, what its source must contain** (`src/mhf/unit_00402534.cpp`, not
+  identical yet): a test of a constant 1 that the compiler does not fold
+  (`mov eax, 1; test eax, eax; je`). Two sources give it: an inlined function that
+  returns 1 through inline assembly, and a global that is never written. With the
+  first, the start of WinMain is the original's (copy of `line` in a stack slot,
+  same registers) but `dir`/`buffer` and `drive`/that slot are swapped in the
+  frame; with the second the frame order is right and the start is not. Declaration
+  order and names do not change the frame order; block scopes and sizes do. Open.
 
 ## Probes
 
