@@ -35,22 +35,17 @@ nor about exception handling or floating-point flags. `/GS` is on.
   conventions of their own; 12 of them are identical so far
   (`config/zz/mhf/symbols.txt` gives their addresses, found from the calls of
   identical instructions).
-- **WinMain, what its source must contain** (`src/mhf/unit_00402534.cpp`, not
-  identical yet, 11 instructions): a test of a constant 1 that the compiler does not
-  fold (`mov eax, 1; test eax, eax; je`). An inlined function that returns 1 through
-  inline assembly gives it, and with it the start of WinMain is the original's (copy
-  of `line` in a stack slot, the late store of the launcher pointer, same registers).
-  A global that is never written gives the test too, but not that start, even with
-  `line` forced into memory.
-- **Frame order with inline assembly in the function**: declaration order, names,
-  unused locals and the form of the helper change nothing. Measured: a smaller array
-  goes lower; `char drive[4]` (3 is the size passed) puts `drive` above the copy of
-  `line` as in the original. Open: the original has `dir` (0x100) above `buffer`
-  (0x400); no size from 0xFD to 0x100 / 0x3FD to 0x400 of the five arrays (1024
-  combinations), no element type (`char`, `signed char`, `unsigned char`: 243) gives
-  it. A block around the start or an inlined helper owning `path`, `dir`, `drive`
-  shrinks the frame (the stream shares their space): not the original's. A second
-  buffer grows it: one buffer for both uses.
+- **WinMain** (`src/mhf/unit_00402534.cpp`): one instruction left (`str()`, below).
+  What was searched for a long time as a source form (`mov eax, 1; test eax, eax;
+  je`, reproduced with inline assembly, which then changed the frame order) is a
+  patch of the dump: the source calls 0x405E60 there (`notes/PE.md`). Lesson: an
+  instruction pattern no compiler emits, next to a function without caller, is a
+  patch until proven otherwise.
+- **Global pointer or local copy decides the registers** (WinMain): reading the
+  launcher through the global at every use (`D_00449190->x`), with a local pointer
+  only for the three first statements, gives the target's registers (0x400 in
+  `edi`, the command line spilled to the stack); a local copy reloaded once and used
+  everywhere gives another allocation.
 - **`str()` conventions**, open: the original `ostringstream::str` (0x40336A) takes
   the stream in `eax`, and `stringbuf::str` (0x403C09) the result in `ecx` and the
   buffer on the stack; ours take `ecx`, and `ecx`/`edx`. Every caller of both is in

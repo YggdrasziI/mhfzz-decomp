@@ -106,30 +106,29 @@ have to be found by disassembly.
 | `mhfo-hd.dll` | `DLL_SetWindowHn`, `mhDLL_Main`, `mhDLL_ToolMain` | `d3d9`, `d3dx9_43` 28, `dsound`, `dinput8`, `ogg` 17, `vorbis` 17, `gdiplus` 8, `ws2_32` 21 |
 | `mhfo.dll` | `mhDLL_Main` | `d3d8`, `dsound`, `dinput8`, `ogg` 17, `vorbis` 17, `gdiplus` 8, `ws2_32` 21 |
 
-## Suspected patches in the `mhf.exe` dump
+## Patches in the `mhf.exe` dump
 
-Hypotheses, from the code only (no unpatched copy to compare with):
+Two places of the target were changed after the build (`config/zz/mhf/patches.txt`;
+`tools/link_compare.py` compares the sources with the image as it was before):
 
-- **0x40279F, WinMain**: `mov eax, 1` (5 bytes) followed by `test eax, eax; je`. A
-  compiler folds such a test; a 5-byte `call` whose result is tested fits the place.
-  The function at 0x405E60 (start of the library whose messages are titled
-  "GameGuard Error!", returns 1 on success) has no caller in the image and is the
-  only candidate found. Supporting fact: with a call there, WinMain's locals come out
-  in the original order in the frame; with inline assembly returning 1 they do not
-  (`notes/COMPILER.md`). Not explained by it: the start of WinMain then keeps the
-  command line in a register where the target copies it to the stack.
-- **0x405FC3, in 0x405E60**: `ja` (0x77) after `test eax, eax`, where the sources give
-  `je` (0x74) for `if (text != NULL) { message; return 0; } return 1;` and `jne` for
-  the opposite test; the rest of the function is identical. As written in the
-  target, a failure shows no message and returns 1.
+| Address | In the target | Before | Effect |
+|---|---|---|---|
+| 0x40279F, WinMain | `mov eax, 1` (`B8 01 00 00 00`) | `call 0x405E60` (`E8 BC 36 00 00`) | the library whose messages are titled "GameGuard Error!" is never started |
+| 0x405FC3, in 0x405E60 | `ja` (`77`) | `je` (`74`) | a failure of that start shows no message and returns 1 |
 
-If these are patches, the target cannot come out of a compiler at these bytes: the
-comparison will need a list of known patched bytes.
+Evidence (no unpatched copy of this build is known):
 
-Checked against other copies (2026-12-06): the `mhf.exe` of three more community
-packs (two "Renewal" packs and a French all-in-one client) has the same SHA-1 as the
-target, so none of them is an unpatched copy. The retail installer of the first
-season (ISO of 2007-09-07) holds an official `mhf.exe` (317952 bytes, timestamp
-2007-09-03, linker 8.0), but it is protected on disk (entry point at the start of an
-unnamed first section, ten imports): nothing can be read from it statically, and it
-is another build with another compiler.
+- 0x405E60 has no caller in the target, and a compiler folds `mov eax, 1; test eax,
+  eax; je`.
+- The launcher of Forward.5 (`mhf.exe` of 2012-05-18, Visual C++ 2005, an unpacked
+  dump of the owner's; another build of the same code) has at the same place of
+  WinMain `call 0x402519; test eax, eax; je`, where 0x402519 is the same start
+  function, and `je` after the same test of the loaded string. (That dump is patched
+  too, another way: the first bytes of 0x402519 are `mov eax, 1; ret` over the
+  function's prologue.)
+- With the call in the sources, WinMain comes out with the target's frame order,
+  registers and start; with the two bytes put back, 0x405E60 is identical.
+
+Other copies checked (2026-12-06): the `mhf.exe` of three more community packs has
+the target's SHA-1. The retail installer of the first season (ISO of 2007-09-07)
+holds an official `mhf.exe` (317952 bytes, linker 8.0) that is protected on disk.
