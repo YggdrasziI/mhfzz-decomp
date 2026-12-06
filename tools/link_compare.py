@@ -243,7 +243,8 @@ class Comparison:
         for offset, size in fields:
             if offset and size == 4:
                 va, vb = struct.unpack_from("<I", ba, offset)[0], struct.unpack_from("<I", bb, offset)[0]
-                if va != vb and not self.same_target(va, vb):
+                inside = start <= va < end and va - a.address == vb - b.address    # a label of the function
+                if va != vb and not inside and not self.same_target(va, vb):
                     return False
                 covered.update(range(offset, offset + 4))
         return all(ba[i] == bb[i] for i in range(len(ba)) if i not in covered)
@@ -310,6 +311,7 @@ def main() -> None:
     known = {}          # {linker name: (address, kind)}, names that are not address names
     library = set()     # names of library code: a copy the sources generate is not compared
     unpinned = set()    # addresses marked `free`: never given a native caller
+    forced = set()      # addresses marked `pinned`: always given one
     for listed in ("runtime_symbols.txt", "symbols.txt"):      # the hand-written list wins
         listed = ROOT / "config" / version / args.module / listed
         if listed.exists():
@@ -320,6 +322,8 @@ def main() -> None:
                     (library.add if listed.name == "runtime_symbols.txt" else library.discard)(fields[2])
                     if "free" in fields[3:]:
                         unpinned.add(int(fields[0], 16))
+                    if "pinned" in fields[3:]:
+                        forced.add(int(fields[0], 16))
 
     def original_address(name: str):
         m = ADDR_NAME.match(name)
@@ -367,7 +371,7 @@ def main() -> None:
     for name, address, is_function, owner in MAP_LINE.findall((work / "out.map").read_text(errors="replace")):
         if is_function and owner not in ("stubs.obj", "<absolute>") and original_address(name) is not None:
             defined[original_address(name)] = name
-    pinned = outside_users(orig, functions.Code(orig), sorted(defined)) - unpinned
+    pinned = (outside_users(orig, functions.Code(orig), sorted(defined)) - unpinned) | (forced & set(defined))
     if pinned:
         (work / "pins.obj").write_bytes(pin_object([defined[a] for a in sorted(pinned)]))
         link.append("pins.obj")
