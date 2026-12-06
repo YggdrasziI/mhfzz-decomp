@@ -15,7 +15,17 @@ Techniques that made a function match, with the function that proves each one.
    by instruction. Address operands must be the original ones; a call must reach
    the function named after the original target.
 
-`--check` fails when a function differs; `--report <file>` writes
+A fourth object calls every source function that the original also reaches from
+code the sources lack (a direct call from elsewhere, or its address stored): such a
+function must keep its standard convention. The others are left to the linker,
+which may pass their arguments in registers as the original does; `-v` lists them.
+Names that are not address names (`___security_cookie`) are in
+`config/zz/mhf/symbols.txt`.
+
+A function that differs stays in the sources only when
+`config/zz/mhf/unfinished.txt` lists it with what differs: removing it would change
+its callees (they would lose a caller). `--check` fails when a function not listed
+differs, and when a listed one is identical; `--report <file>` writes
 `<address> <size> <identical>` lines. `tools/msvc_probe.py` (one file, no link) is
 a faster first look that is wrong for functions the whole-program analysis changes.
 
@@ -28,6 +38,14 @@ sources do not define it; calls to an absolute symbol would be turned into calls
 through a pointer by the linker, hence the stubs.
 
 ## Techniques
+
+- **Early return for the failure value** (0x401DA7): `if (handle == NULL) return 0;
+  CloseHandle(handle); return 1;` lets the compiler return the register that
+  already holds zero; `if (handle != NULL) { ...; return 1; } return 0;` emits a
+  separate `xor eax, eax`.
+- **A function with register arguments needs its callers** (0x402091): written with
+  an ordinary parameter, identical only once 0x402100, its only caller, is in the
+  link.
 
 - **Test a local, use the field again** (0x401E0A): `handle = p->x; if (handle !=
   NULL) { f(handle); g(p->x); p->x = NULL; }` gives the original's

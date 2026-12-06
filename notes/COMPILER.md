@@ -4,7 +4,7 @@ Status (2026-12-06): Visual C++ 2010 SP1 (`cl.exe` 16.00.40219.01, `link.exe`
 10.00.40219.01) with `/GL /O1 /Oy-` and `link /LTCG` reproduces four functions of
 `mhf.exe` byte for byte ("Probes" below). Proven on those four functions of the
 launcher only: nothing is known yet about the flags of `mhl.dll` and the game DLLs,
-nor about `/GS`, exception handling or floating-point flags.
+nor about exception handling or floating-point flags. `/GS` is on.
 
 ## Probes
 
@@ -73,6 +73,31 @@ defined in the native part** (data taken from the original image) while any of i
 users is still original code; functions written in C++ are `/GL` objects that refer
 to those globals. A global moves to the source only when all its users are source.
 Original code must not be written as inline assembly inside `/GL` files.
+
+### What the callers change
+
+Seen on the first units of `src/mhf` (`tools/link_compare.py`, 2026-12-06):
+
+- **`/GS` is on** (the default): functions with a local buffer load the cookie at
+  0x44145C and end with a call to 0x407541 (0x401DA7, 0x402003, 0x402091).
+- **Arguments in registers.** A function whose callers are all in the program can
+  get its own convention: 0x402091 takes its argument in `edi`, 0x402003 in `esi`
+  and `ebx`, 0x401A51 in `eax` plus one on the stack. The source declares plain
+  parameters; the linker chooses. It needs every caller to be in the link: with a
+  caller missing, the function keeps the standard convention.
+- **The reverse.** A function linked with only one of its callers is specialised
+  for it (0x401D69 lost its parameter when its only caller in the link passed a
+  constant). `link_compare.py` therefore adds a native object that calls every
+  source function the original also calls from code the sources lack.
+- **Stack alignment travels up the call tree** (hypothesis from four functions that
+  do not match yet: 0x402003, 0x402100, 0x402190, 0x4021EE). 0x402003 and 0x402091
+  hold a `WIN32_FIND_DATAA` that the compiler places 8-aligned. In the original
+  they do not realign the stack, and one caller (0x4021EE) reserves an extra slot
+  (`push ecx`): the alignment is kept statically by the callers. In our link the
+  callers are entered from native code, so they realign (`and esp, -8`). The
+  callers of these functions lead to 0x402534 (0x4EC bytes, no direct caller in
+  the launcher: probably the program's entry function, not proven). Expected:
+  they match once the chain 0x40247B, 0x402242, 0x402534 is written.
 
 Not established: the linker's function order and inlining decisions over the whole
 launcher; whether the rule above holds for inlining and calling conventions (a
