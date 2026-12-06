@@ -28,3 +28,4 @@
 004059C6  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
 00405B79  # C++ library template code generated in the launcher: 6 instructions differ, not analysed
 00403C09  # C++ library template code generated in the launcher: this and the result pointer arrive the other way round (all its callers are in the sources)
+00401E6F  # same instructions; the constant 1 is kept in ebx where the original uses edi (source forms tried change nothing)

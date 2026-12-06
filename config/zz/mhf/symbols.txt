@@ -62,3 +62,5 @@
 0043DB14 data ??_7?$ctype@D@std@@6B@
 0043F1B8 data __TI2?AVruntime_error@std@@
 00403C09 function ?str@?$basic_stringbuf@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@XZ free
+# atox.obj of libcmt: the function after _atol (0x4083FD) that only jumps to it; same bytes as other members, so the library match leaves it out.
+0040842C function _atoi

@@ -26,7 +26,7 @@ WINBASEAPI int WINAPI lstrcmp(LPCSTR a, LPCSTR b);
 typedef struct Launcher {
     HINSTANCE unk0;          // WinMain's instance; passed to LoadStringA as the module handle
     char pad4[8];
-    int unkC;                // what WinMain does (1 to 8)
+    int unkC;                // command of the command line (1 to 9, 0: none), what WinMain does
     int unk10;
     char unk14[0x800];       // directory, passed to SetCurrentDirectoryA (size: up to the next field)
     char unk814[0x800];      // string buffer (size: up to the next field)
@@ -37,11 +37,14 @@ typedef struct Launcher {
     int unk1820;
     HANDLE unk1824;          // released with ReleaseMutex, then closed
     HANDLE unk1828;          // released with ReleaseMutex, then closed
-    char pad182C[0x80];
+    char unk182C[0x40];      // name made from the mutex name by 0x401D40
+    char unk186C[0x40];      // settings file name ("mhf.ini", "mhf2.ini")
     void *unk18AC;           // function
     void *unk18B0;           // function
     void *unk18B4;           // function
-    char pad18B8[0x4DC];
+    char pad18B8[0x4A0];
+    int unk1D58;
+    char pad1D5C[0x38];
     int unk1D94;             // 1: mhfo-hd.dll, else mhfo.dll
     char pad1D98[0xE8];
     void *unk1E80;
@@ -61,13 +64,27 @@ extern char D_00449710[0x104];
 extern char D_00449818[];
 extern const char D_0043D7F0[];   // "Monster Hunter Frontier Z"
 extern const char D_0043D8A0[];   // "%s %s"
+extern const char D_0043D80C[];   // "/SELFUP"
 extern const char D_0043D814[];   // "/RESTAT"
 extern const char D_0043D81C[];   // "/AUTOLC"
 extern const char D_0043D824[];   // "/HANRES"
+extern const char D_0043D82C[];   // "/DMM_BOOT"
+extern const char D_0043D838[];   // "/DMM_SELFUP"
 extern const char D_0043D844[];   // "/DMM_AUTOLC"
-extern const char D_0043D894[];
+extern const char D_0043D850[];   // "/DMM_REBOOT"
+extern const char D_0043D85C[];   // "/NPGE"
+extern const char D_0043D864[];   // "/NP_MHFO_TEST"
+extern const char D_0043D874[];   // " ,"
+extern const char D_0043D878[];   // "/viewer_id="
+extern const char D_0043D884[];   // "/onetime_token="
+extern const char D_0043D894[];   // "-NETCFUP"
+extern const char D_0043D8A8[];   // "MHF_MASTER"
 extern const char D_0043D8B4[];   // "MHF_RESTART"
+extern const char D_0043D8C0[];   // "MHF_SLAVE"
+extern const char D_0043D8CC[];   // "mhf"
+extern const char D_0043D8D0[];   // "%s.ini"
 extern const char D_0043D8D8[];   // "MHF_MASTER_READY"
+extern const char D_0043D8EC[];   // "%s%d.ini"
 extern const char D_0043D8F8[];   // "wmhf.exe"
 extern const char D_0043D904[];   // "mhf.tmp"
 extern const char D_0043D90C[];   // "mhl.tmp"
@@ -92,6 +109,9 @@ extern const char D_0043D9EC[];   // "mhDLL_Main"
 
 void func_00401894(UINT type, const char *format, ...);
 char *func_004018BF(UINT id);
+int func_00401912(const char *text);
+int func_00401A51(const char *text, int kind);
+int func_00401AB5(char *line);
 char *func_00401D40(const char *text);
 HANDLE func_00401D69(const char *text);
 int func_00401DA7(const char *text);
