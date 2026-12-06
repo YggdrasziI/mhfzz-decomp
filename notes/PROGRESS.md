@@ -2,6 +2,7 @@
 
 | Date | Commit | Matched code | Matched functions | Units (matching / total) | Milestone |
 |---|---|---|---|---|---|
+| 2026-12-06 | | 10350 bytes of `mhf.exe` | 111 | 8 / 119 | Library members with the standard convention pinned: WinMain, 0x402242 and `str()` identical; 8 functions left (7 of library template code, 0x401E6F) |
 | 2026-12-06 | | 4685 bytes of `mhf.exe` | 57 | 9 / 11 | Two patches of the dump found and undone for the comparison; 0x405E60 identical, WinMain one instruction off |
 | 2026-12-06 | | 4223 bytes of `mhf.exe` | 55 | 9 / 11 | Unit 0x405D89 (wrapper of the library at 0x4215A0, callback, 0x406016 to 0x40609C): 16 functions identical, 0x405E60 one byte off (suspected patch of the dump) |
 | 2026-12-06 | | 3913 bytes of `mhf.exe` | 40 | 9 / 11 | Callbacks, the dialog 0x66 (0x402A20 to 0x402DA5) and 0x406016 identical; the launcher's own code from 0x401868 to 0x402E81 is all written |

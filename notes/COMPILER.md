@@ -35,7 +35,7 @@ nor about exception handling or floating-point flags. `/GS` is on.
   conventions of their own; 12 of them are identical so far
   (`config/zz/mhf/symbols.txt` gives their addresses, found from the calls of
   identical instructions).
-- **WinMain** (`src/mhf/unit_00402534.cpp`): one instruction left (`str()`, below).
+- **WinMain** (`src/mhf/unit_00402534.cpp`): identical.
   What was searched for a long time as a source form (`mov eax, 1; test eax, eax;
   je`, reproduced with inline assembly, which then changed the frame order) is a
   patch of the dump: the source calls 0x405E60 there (`notes/PE.md`). Lesson: an
@@ -46,11 +46,24 @@ nor about exception handling or floating-point flags. `/GS` is on.
   only for the three first statements, gives the target's registers (0x400 in
   `edi`, the command line spilled to the stack); a local copy reloaded once and used
   everywhere gives another allocation.
-- **`str()` conventions**, open: the original `ostringstream::str` (0x40336A) takes
-  the stream in `eax`, and `stringbuf::str` (0x403C09) the result in `ecx` and the
-  buffer on the stack; ours take `ecx`, and `ecx`/`edx`. Every caller of both is in
-  the sources (three calls and one), so the cause is not a missing caller. One source
-  file or two for WinMain and 0x402242 changes nothing.
+- **`str()` conventions, solved: some library members keep the standard
+  convention.** In the original, `basic_string::assign` (three overloads, 0x404511,
+  0x404524, 0x405136), `_Grow`, `_Inside`, `erase`, `_Copy` and `_Allocate<char>`
+  take `this` in `ecx` and their arguments on the stack (`ret n`), although every
+  caller left in the image is whole-program code; so the constructor
+  `string(const char *, size_t)` (0x4044ED) is not inlined in `stringbuf::str`, and
+  the conventions of `stringbuf::str` and `ostringstream::str` follow from that.
+  Hypothesis for the cause: native objects of the C++ library pulled into the link
+  referred to these members (their own copies lost the COMDAT selection), which
+  forbids a custom convention, and those callers were then removed as unreferenced.
+  `symbols.txt` marks them `pinned`: `tools/link_compare.py` always gives them a
+  native caller. With it WinMain, 0x402242 and both `str()` are identical.
+  Conversely, functions that code outside the sources seems to call (catch and
+  unwind funclets are not attributed to their function) but that have a custom
+  convention in the original are marked `free`.
+  Reading rule: `push ebp; mov ebp, esp` + stack arguments + `ret n` in a function
+  only called by whole-program code means `pinned`; a register argument other than
+  `this` in `ecx` means `free`.
 
 ## Probes
 
