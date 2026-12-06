@@ -2,7 +2,5 @@
 # tools/link_compare.py --check fails when a function missing here differs, and when
 # one listed here is identical.
 00402003  # realigns the stack itself; in the original its callers keep it aligned (needs 0x402242)
-00402100  # realigns the stack; identical once its caller 0x402534 is in the link
-00402190  # realigns the stack; identical once 0x402534 is in the link
 004021EE  # the original pads the stack by one slot (push ecx) for its callee (needs 0x402242)
-0040247B  # standard convention and no padding; identical once its caller 0x402534 is in the link
+00402534  # WinMain: same instructions for most of the body, other registers. The original keeps a copy of `line` on the stack, tests an unfolded constant 1 after GetKeyboardLayout, and passes the stream to str() another way

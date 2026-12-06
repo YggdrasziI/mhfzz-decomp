@@ -3,3 +3,4 @@
 # uses it in the same way (notes/SPLITS.md).
 0044145C data ___security_cookie
 00407541 function @__security_check_cookie@4
+00402534 function _WinMain@16
