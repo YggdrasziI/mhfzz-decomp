@@ -55,6 +55,17 @@ through a pointer by the linker, hence the stubs.
   `mov ecx, A; jne; mov ecx, B`.
 - **Local pointer for a global structure** (WinMain): `p = &g; memset(p, 0, n);
   p->x = v; G = p;` keeps the pointer in a register until the last store.
+- **Early `return 0` or one `return 0` at the end** (0x401912, 0x401A51): the original
+  wraps the body in the positive test (`if (length > 0) { ... }  return 0;`); an
+  early `if (length <= 0) return 0;` inverts the first jump.
+- **Small array cleared with `memset`** (0x401AB5): `memset(a, 0, sizeof(a))` of 16
+  bytes is four `stosd`; `= ""` and `= {0}` give a byte store and 15 bytes.
+- **Statement order shows in which register holds zero** (0x401AB5): the original
+  clears one array, stores the fields, clears the other array, then calls `memset`
+  on the large buffers; found by trying the orders.
+- **Shared tail in the later block** (0x401AB5): two cases ending with the same call
+  merged by the compiler keep the call in the first block; the original has it in
+  the second, which a `goto` from the first case to a label in the second gives.
 - **A name the tool does not know**: `link_compare.py -v` lists the symbols that
   identical instructions reach, with the original address: add them to
   `config/zz/mhf/symbols.txt` (`free` when the original passes arguments in
