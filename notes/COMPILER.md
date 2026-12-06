@@ -47,9 +47,37 @@ What the probes show:
   compiled alone is a fast first check that is right for most small functions; the
   reference is a link with `/LTCG`.
 
+### Partial programs
+
+`tools/probes/partial_ltcg.py`: the probe file, always `/GL /O1 /Oy-` and linked
+with `/LTCG`, beside different companions. Only 0x401E0A is sensitive (the other
+three are identical in every variant).
+
+| Variant | Global `D_00449190` defined in | Other users of the global | 0x401E0A |
+|---|---|---|---|
+| A | a `/GL` object | a `/GL` function writes it | identical |
+| G | a `/GL` object | none | identical |
+| B | a native object (no `/GL`) | a native function writes it | identical |
+| H | a native object | none | identical |
+| C | a `/GL` object | a native function writes it | differs (reloads the global) |
+| D | a `/GL` object | a native function reads it | differs |
+| F | a `/GL` object | a `/GL` function writes it in inline assembly | differs |
+
+Reading, on this one function: the whole-program knowledge holds when the global is
+defined in native code (B, H), or defined in `/GL` code with only `/GL` C/C++ users
+(A, G). It is lost when the global is defined in `/GL` code and native code or
+inline assembly refers to it (C, D, F).
+
+Consequence for a build that mixes source and original code: keep **every global
+defined in the native part** (data taken from the original image) while any of its
+users is still original code; functions written in C++ are `/GL` objects that refer
+to those globals. A global moves to the source only when all its users are source.
+Original code must not be written as inline assembly inside `/GL` files.
+
 Not established: the linker's function order and inlining decisions over the whole
-launcher, and whether a partial program (some functions from C, the rest not
-available as `/GL` objects) gives the same code as the full one.
+launcher; whether the rule above holds for inlining and calling conventions (a
+`/GL` function called from native code must keep its standard convention: expected,
+not tested).
 
 ## Checked with the tools
 
