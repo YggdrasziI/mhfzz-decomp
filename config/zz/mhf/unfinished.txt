@@ -7,7 +7,7 @@
 004014D0  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
 00402242  # exception handler address not named; str() gets the stream in another register
 00402461  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
-00402534  # WinMain: instructions and registers are the original's; two pairs of locals are swapped in the frame (dir/buffer, drive/the copy of line) and str() gets the stream in another register
+00402534  # WinMain: dir and buffer are swapped in the frame, and str() gets the stream in another register
 00402F19  # C++ library template code generated in the launcher: 4 instructions differ, not analysed
 00402FFE  # C++ library template code generated in the launcher: 2 instructions differ, not analysed
 00403062  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
@@ -27,3 +27,4 @@
 0040586C  # C++ library template code generated in the launcher: 7 instructions differ, not analysed
 004059C6  # C++ library template code generated in the launcher: 1 instructions differ, not analysed
 00405B79  # C++ library template code generated in the launcher: 6 instructions differ, not analysed
+00403C09  # C++ library template code generated in the launcher: this and the result pointer arrive the other way round (all its callers are in the sources)

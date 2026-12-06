@@ -19,7 +19,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR line, int show)
     char buffer[0x400];
     char ext[0x100];
     char fname[0x100];
-    char drive[3];
+    char drive[4];  // 4 although 3 is passed: with 3 it lands below the copy of line
     Launcher *launcher;
     int result;
     const char *name;

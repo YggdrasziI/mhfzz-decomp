@@ -61,3 +61,4 @@
 0043A4E4 data ??_7runtime_error@std@@6B@
 0043DB14 data ??_7?$ctype@D@std@@6B@
 0043F1B8 data __TI2?AVruntime_error@std@@
+00403C09 function ?str@?$basic_stringbuf@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@XZ free
