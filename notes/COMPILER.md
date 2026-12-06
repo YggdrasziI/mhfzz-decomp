@@ -25,13 +25,26 @@ nor about exception handling or floating-point flags. `/GS` is on.
   (`config/zz/mhf/symbols.txt` gives their addresses, found from the calls of
   identical instructions).
 - **WinMain, what its source must contain** (`src/mhf/unit_00402534.cpp`, not
-  identical yet): a test of a constant 1 that the compiler does not fold
-  (`mov eax, 1; test eax, eax; je`). Two sources give it: an inlined function that
-  returns 1 through inline assembly, and a global that is never written. With the
-  first, the start of WinMain is the original's (copy of `line` in a stack slot,
-  same registers) but `dir`/`buffer` and `drive`/that slot are swapped in the
-  frame; with the second the frame order is right and the start is not. Declaration
-  order and names do not change the frame order; block scopes and sizes do. Open.
+  identical yet, 11 instructions): a test of a constant 1 that the compiler does not
+  fold (`mov eax, 1; test eax, eax; je`). An inlined function that returns 1 through
+  inline assembly gives it, and with it the start of WinMain is the original's (copy
+  of `line` in a stack slot, the late store of the launcher pointer, same registers).
+  A global that is never written gives the test too, but not that start, even with
+  `line` forced into memory.
+- **Frame order with inline assembly in the function**: declaration order, names,
+  unused locals and the form of the helper change nothing. Measured: a smaller array
+  goes lower; `char drive[4]` (3 is the size passed) puts `drive` above the copy of
+  `line` as in the original. Open: the original has `dir` (0x100) above `buffer`
+  (0x400); no size from 0xFD to 0x100 / 0x3FD to 0x400 of the five arrays (1024
+  combinations), no element type (`char`, `signed char`, `unsigned char`: 243) gives
+  it. A block around the start or an inlined helper owning `path`, `dir`, `drive`
+  shrinks the frame (the stream shares their space): not the original's. A second
+  buffer grows it: one buffer for both uses.
+- **`str()` conventions**, open: the original `ostringstream::str` (0x40336A) takes
+  the stream in `eax`, and `stringbuf::str` (0x403C09) the result in `ecx` and the
+  buffer on the stack; ours take `ecx`, and `ecx`/`edx`. Every caller of both is in
+  the sources (three calls and one), so the cause is not a missing caller. One source
+  file or two for WinMain and 0x402242 changes nothing.
 
 ## Probes
 
