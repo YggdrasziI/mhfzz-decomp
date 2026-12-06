@@ -21,9 +21,10 @@ Per file:
 - `mhf.exe`: the security directory points to file offset 0xE4C00, inside the raw
   data of `.idata`, where there is import name text. The signature blob it describes
   (0x19F0 bytes, `WIN_CERTIFICATE` revision 0x200, type 2) is at 0xE5000, the
-  overlay. The signature was made for another layout of the file, so it cannot
-  validate this one. The header checksum equals the computed one: it was written
-  after the file was changed.
+  overlay. That blob is **not the publisher's signature**: its certificate is
+  self-signed with the name `ZeruLight` (a community server project), valid from
+  2022-07-30. The file was signed again by the community after unpacking; the header
+  checksum, equal to the computed one, was written then.
 - `mhl.dll`: header checksum equal to the computed one; no debug directory.
 - `mhfo-hd.dll`, `mhfo.dll`: the header checksum differs from the computed one.
 - `mhfo.dll` has a `.stolen` section (0x200 raw bytes, 57 of them not zero) holding
@@ -41,8 +42,9 @@ protector name string was found in `mhf.exe`). Community sources name ASProtect
 
 Compared byte for byte with a second community copy of the same client (2026-12-06):
 
-- `mhf.exe`: identical.
-- `mhl.dll`: 94 bytes differ, all in three URL strings of `.data` (0x1005A2CB,
+- `mhf.exe`: identical (both carry the community signature above).
+- `mhl.dll`: the publisher's `http://etc.mh-frontier.jp/serverlist.xml` is still in
+  the file (0x1005A1B0) beside the community URLs below. 94 bytes differ, all in three URL strings of `.data` (0x1005A2CB,
   0x1005AA3B, 0x1005AA67). The target holds `http://zerulight.cc/serverlist.xml` and
   `http://zerulight.cc/launcher/en/` (twice); the other copy holds another host in
   the same places, with the target's header checksum left unchanged. Both hosts are
