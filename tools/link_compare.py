@@ -45,7 +45,7 @@ OUR_BASE = 0x70000000          # far from any original address
 ADDR_NAME = re.compile(r"^[_@?]?(?:func|D)_([0-9A-Fa-f]{8})(?:@.*)?$")
 IS_FUNCTION = re.compile(r"^[_@?]?func_")
 UNRESOLVED = re.compile(r'unresolved external symbol (?:"[^"]*" \()?([^\s)]+)')
-MAP_LINE = re.compile(r"^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8}) (f )?\s*(?:i )?\s*(\S+)$", re.M)
+MAP_LINE = re.compile(r"^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8}) (f )?\s*(?:i )?\s*(\S.*?)$", re.M)
 
 
 def import_slots(img: pe.Image) -> dict:
@@ -160,6 +160,8 @@ class Comparison:
         self.names = names                      # {our address: symbol name}
         self.our_end = ours.image_base + ours.size_of_image
         self.unnamed = {}                       # {our symbol with no original address: original target}
+        self.statics = {}                       # {our unnamed writable address: original address}
+        self.named = {v[0] for v in known.values()}
 
     def in_ours(self, va: int) -> bool:
         return self.ours.image_base <= va < self.our_end
@@ -177,6 +179,16 @@ class Comparison:
             return self.known[name][0] == orig
         if name:
             self.unnamed.setdefault(name, set()).add(orig)
+        section = self.ours.section_of_rva(ours - self.ours.image_base)
+        if not name and section is not None and section.flags & pe.SCN_MEM_WRITE:
+            # a variable with no public name (static in a function): the same original
+            # address at every use, and one of ours per original address
+            if ours in self.statics:
+                return self.statics[ours] == orig
+            if orig in self.named or orig in self.statics.values():
+                return False
+            self.statics[ours] = orig
+            return True
         # an item of our image with no address name (literal): same bytes as the original's
         a = self.ours.read_rva(ours - self.ours.image_base, 256)
         b = self.orig.read_rva(orig - self.orig.image_base, 256)
@@ -188,6 +200,9 @@ class Comparison:
     def function(self, ours_va: int, orig_va: int) -> tuple:
         """(differences of one function, its size); no difference = identical."""
         end = self.our_code.follow(ours_va)["end"]
+        first = self.our_code.insn(ours_va)
+        if first is not None and first.mnemonic == "jmp" and first.operands[0].type == x86.X86_OP_IMM:
+            end = ours_va + first.size          # a function that is one jump to another
         diffs, off = [], 0
         while ours_va + off < end:
             a = self.our_code.insn(ours_va + off)
@@ -385,6 +400,9 @@ def main() -> None:
         print(f"{len(unknown)} symbols with no original address" + (":" if args.verbose else " (-v lists them)"))
         if args.verbose:
             print("    " + "\n    ".join(unknown))
+    if args.verbose and comparison.statics:
+        print("variables without a public name, paired by their uses: " +
+              ", ".join(f"{v:08X}" for v in sorted(comparison.statics.values())))
     if args.verbose and comparison.unnamed:
         print("symbols the original reaches at these addresses (candidates for symbols.txt, to check):")
         for name, where in sorted(comparison.unnamed.items(), key=lambda item: min(item[1])):
