@@ -61,6 +61,18 @@ nor about exception handling or floating-point flags. `/GS` is on.
   Conversely, functions that code outside the sources seems to call (catch and
   unwind funclets are not attributed to their function) but that have a custom
   convention in the original are marked `free`.
+  Checked on a small program linked against the real static libraries
+  (2026-12-06, same flags): there `assign` keeps the standard convention and
+  `_Allocate<char>` and the `basic_streambuf` destructor come out as in the
+  original, so the cause is the link context, not the sources. In the comparison
+  link, which replaces the libraries by stubs, two helpers the original inlines
+  everywhere (`bad_alloc(const char *)`, the scalar deleting destructor of
+  `locale`) stay out of line unless a native object refers to them: they are
+  pinned by name (`- function <name> pinned`, no address). A native copy defined
+  in an object linked first does not replace the copy of the sources (tried: the
+  whole-program copy wins the selection). Linking the comparison against the real
+  libraries was tried too: it changes the stack alignment and the import slots of
+  the launcher's own functions (102 identical instead of 121), so the stubs stay.
   Reading rule: `push ebp; mov ebp, esp` + stack arguments + `ret n` in a function
   only called by whole-program code means `pinned`; a register argument other than
   `this` in `ecx` means `free`.

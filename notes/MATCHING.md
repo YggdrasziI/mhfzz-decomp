@@ -94,3 +94,12 @@ through a pointer by the linker, hence the stubs.
   (`notes/COMPILER.md`, "Partial programs"). Nothing to change in the source.
 - **Variadic wrapper** (0x401894): `va_start` then the `va_list` passed to
   `wvsprintfA` gives `lea eax, [ebp+0x10]; push eax`.
+- **`return` in each case instead of `break`** (0x401E6F): with `break` and one
+  `return 1;` after the `switch`, every instruction was the original''s except the
+  register of the shared constant 1 (`ebx` for `edi`); with `return 1;` at the end
+  of each case the function is identical. When only a callee-saved register differs,
+  try where the returns are written before anything else: local variables, their
+  order and the callees had no effect here.
+- **Library template code that differs is first a question of calling convention**
+  (`notes/COMPILER.md`, "`str()` conventions"): check `pinned` and `free` of the
+  function and of its callees in `symbols.txt` before touching the sources.
