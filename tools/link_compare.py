@@ -40,7 +40,10 @@ import functions  # noqa: E402
 import pe  # noqa: E402
 
 OUR_BASE = 0x70000000          # far from any original address
-ADDR_NAME = re.compile(r"^[_@]?(?:func|D)_([0-9A-Fa-f]{8})(?:@\d+)?$")   # with stdcall/fastcall decoration
+# address names as the linker sees them: C (`_func_00401894`), stdcall (`_func_00402DA5@16`)
+# or C++ (`?func_00402242@@YAHH@Z`)
+ADDR_NAME = re.compile(r"^[_@?]?(?:func|D)_([0-9A-Fa-f]{8})(?:@.*)?$")
+IS_FUNCTION = re.compile(r"^[_@?]?func_")
 UNRESOLVED = re.compile(r'unresolved external symbol (?:"[^"]*" \()?([^\s)]+)')
 MAP_LINE = re.compile(r"^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8}) (f )?\s*(?:i )?\s*(\S+)$", re.M)
 
@@ -156,6 +159,7 @@ class Comparison:
         self.our_code, self.orig_code = functions.Code(ours), functions.Code(orig)
         self.names = names                      # {our address: symbol name}
         self.our_end = ours.image_base + ours.size_of_image
+        self.unnamed = {}                       # {our symbol with no original address: original target}
 
     def in_ours(self, va: int) -> bool:
         return self.ours.image_base <= va < self.our_end
@@ -171,7 +175,9 @@ class Comparison:
             return int(m.group(1), 16) == orig
         if name in self.known:
             return self.known[name][0] == orig
-        # an unnamed item of our image (literal): same bytes as the original's
+        if name:
+            self.unnamed.setdefault(name, set()).add(orig)
+        # an item of our image with no address name (literal): same bytes as the original's
         a = self.ours.read_rva(ours - self.ours.image_base, 256)
         b = self.orig.read_rva(orig - self.orig.image_base, 256)
         if not a or not b:
@@ -270,6 +276,7 @@ def main() -> None:
     slots, symbols, stubs, unknown = import_slots(orig), {}, [], []
     known = {}          # {linker name: (address, kind)}, names that are not address names
     library = set()     # names of library code: a copy the sources generate is not compared
+    unpinned = set()    # addresses marked `free`: never given a native caller
     for listed in ("runtime_symbols.txt", "symbols.txt"):      # the hand-written list wins
         listed = ROOT / "config" / version / args.module / listed
         if listed.exists():
@@ -278,6 +285,8 @@ def main() -> None:
                 if fields and not line.startswith("#"):
                     known[fields[2]] = (int(fields[0], 16), fields[1])
                     (library.add if listed.name == "runtime_symbols.txt" else library.discard)(fields[2])
+                    if "free" in fields[3:]:
+                        unpinned.add(int(fields[0], 16))
 
     def original_address(name: str):
         m = ADDR_NAME.match(name)
@@ -297,7 +306,7 @@ def main() -> None:
                     stubs.append(name)
                 else:
                     symbols[name] = known[name][0]
-            elif m and name.lstrip("_").startswith("func_"):
+            elif m and IS_FUNCTION.match(name):
                 stubs.append(name)
             elif m:
                 symbols[name] = int(m.group(1), 16)
@@ -325,7 +334,7 @@ def main() -> None:
     for name, address, is_function, owner in MAP_LINE.findall((work / "out.map").read_text(errors="replace")):
         if is_function and owner not in ("stubs.obj", "<absolute>") and original_address(name) is not None:
             defined[original_address(name)] = name
-    pinned = outside_users(orig, functions.Code(orig), sorted(defined))
+    pinned = outside_users(orig, functions.Code(orig), sorted(defined)) - unpinned
     if pinned:
         (work / "pins.obj").write_bytes(pin_object([defined[a] for a in sorted(pinned)]))
         link.append("pins.obj")
@@ -342,8 +351,8 @@ def main() -> None:
         if ours.image_base <= va < ours.image_base + ours.size_of_image:
             names.setdefault(va, name)
             if is_function and owner != "stubs.obj" and original_address(name) is not None \
-                    and name not in library and (name in known or name.lstrip("_").startswith("func_")):
-                ours_functions.append((original_address(name), va, name.lstrip("_") if ADDR_NAME.match(name)
+                    and name not in library and (name in known or IS_FUNCTION.match(name)):
+                ours_functions.append((original_address(name), va, f"func_{original_address(name):08X}" if ADDR_NAME.match(name)
                                        else f"{original_address(name):08X} {name}"))
 
     unfinished = set()
@@ -376,6 +385,10 @@ def main() -> None:
         print(f"{len(unknown)} symbols with no original address" + (":" if args.verbose else " (-v lists them)"))
         if args.verbose:
             print("    " + "\n    ".join(unknown))
+    if args.verbose and comparison.unnamed:
+        print("symbols the original reaches at these addresses (candidates for symbols.txt, to check):")
+        for name, where in sorted(comparison.unnamed.items(), key=lambda item: min(item[1])):
+            print("    " + " ".join(f"{a:08X}" for a in sorted(where)) + f" {name}")
     if args.verbose and free:
         print("only used by the sources (the linker is free to change how they are called): "
               + ", ".join(f"{a:08X}" for a in free))
