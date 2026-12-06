@@ -6,7 +6,7 @@ void func_0040247B(const char *text) {
     char parameters[0x400];
 
     func_00402190();
-    func_00407B7B(parameters, 0x400, D_0043D978, text, D_00449190->unk814, D_00449190->unk1014,
+    sprintf_s(parameters, 0x400, D_0043D978, text, D_00449190->unk814, D_00449190->unk1014,
                   D_00449190->unk1814);
     if (D_00449190->unk1818 == 1) {
         lstrcat(parameters, D_0043D984);

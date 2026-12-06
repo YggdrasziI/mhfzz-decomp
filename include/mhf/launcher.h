@@ -4,6 +4,7 @@
 // Shared declarations of mhf.exe. Names are addresses until proven; a field is
 // named after its offset and only the fields a matching function uses exist.
 
+#include <stdio.h>
 #include <windows.h>
 
 #ifdef __cplusplus
@@ -68,7 +69,6 @@ void func_00402100(void);
 int func_00402135(const char *file, const char *parameters, int wait);
 int func_00402190(void);
 int func_004021EE(const char *parameters);
-int func_00407B7B(char *buffer, unsigned int size, const char *format, ...);
 
 #ifdef __cplusplus
 }

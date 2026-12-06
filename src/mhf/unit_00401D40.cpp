@@ -4,7 +4,7 @@ extern "C" {
 
 // Builds "<game name> <text>" in a shared buffer and returns the buffer.
 char *func_00401D40(const char *text) {
-    func_00407B7B(D_00449710, 0x104, D_0043D8A0, D_0043D7F0, text);
+    sprintf_s(D_00449710, 0x104, D_0043D8A0, D_0043D7F0, text);
     return D_00449710;
 }
 
@@ -26,7 +26,7 @@ int func_00401DA7(const char *text) {
     char name[0x104];
     HANDLE handle;
 
-    func_00407B7B(name, 0x104, D_0043D8A0, D_0043D7F0, text);
+    sprintf_s(name, 0x104, D_0043D8A0, D_0043D7F0, text);
     handle = OpenMutexA(MUTEX_ALL_ACCESS, FALSE, name);
     if (handle == NULL) {
         return 0;
