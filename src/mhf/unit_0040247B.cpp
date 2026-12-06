@@ -1,7 +1,5 @@
 #include "mhf/launcher.h"
 
-extern "C" {
-
 void func_0040247B(const char *text) {
     char parameters[0x400];
 
@@ -15,6 +13,4 @@ void func_0040247B(const char *text) {
     if (!func_00402135(D_0043D924, parameters, 1)) {
         func_00401894(0x10, func_004018BF(0x3F3));
     }
-}
-
 }

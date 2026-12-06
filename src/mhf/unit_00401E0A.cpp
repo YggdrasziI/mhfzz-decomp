@@ -1,7 +1,5 @@
 #include "mhf/launcher.h"
 
-extern "C" {
-
 // Releases and closes the launcher's two mutex handles.
 int func_00401E0A(void) {
     HANDLE handle;
@@ -19,6 +17,4 @@ int func_00401E0A(void) {
         D_00449190->unk1824 = NULL;
     }
     return 1;
-}
-
 }

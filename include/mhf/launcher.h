@@ -1,18 +1,16 @@
 #ifndef MHF_LAUNCHER_H
 #define MHF_LAUNCHER_H
 
-// Shared declarations of mhf.exe. Names are addresses until proven; a field is
+// Shared declarations of mhf.exe (C++: the launcher's functions have C++ linkage,
+// which decides where the compiler expects exceptions). Names are addresses until proven; a field is
 // named after its offset and only the fields a matching function uses exist.
 
 #include <stdio.h>
 #include <windows.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 // The import table names lstrcat, lstrcpy, lstrcpyn, lstrlen and lstrcmp without
 // the A suffix that the SDK macros add: declared here under their imported names.
+extern "C" {
 #undef lstrcat
 #undef lstrcpy
 #undef lstrcpyn
@@ -23,6 +21,7 @@ WINBASEAPI LPSTR WINAPI lstrcpy(LPSTR destination, LPCSTR source);
 WINBASEAPI LPSTR WINAPI lstrcpyn(LPSTR destination, LPCSTR source, int size);
 WINBASEAPI int WINAPI lstrlen(LPCSTR text);
 WINBASEAPI int WINAPI lstrcmp(LPCSTR a, LPCSTR b);
+}
 
 typedef struct Launcher {
     HINSTANCE unk0;          // WinMain's instance; passed to LoadStringA as the module handle
@@ -62,6 +61,7 @@ extern char D_00449710[0x104];
 extern char D_00449818[];
 extern const char D_0043D7F0[];   // "Monster Hunter Frontier Z"
 extern const char D_0043D8A0[];   // "%s %s"
+extern const char D_0043D814[];   // "/RESTAT"
 extern const char D_0043D81C[];   // "/AUTOLC"
 extern const char D_0043D824[];   // "/HANRES"
 extern const char D_0043D844[];   // "/DMM_AUTOLC"
@@ -75,6 +75,11 @@ extern const char D_0043D914[];   // "omhf.s"
 extern const char D_0043D91C[];   // "omhl.s"
 extern const char D_0043D924[];   // "mhf.exe"
 extern const char D_0043D92C[];   // "mhl.dll"
+extern const char D_0043D934[];   // "/RESTAT,"
+extern const char D_0043D940[];   // "/DMM_REBOOT,"
+extern const char D_0043D950[];   // "/SELFUP,"
+extern const char D_0043D95C[];   // "/DMM_SELFUP,"
+extern const char D_0043D96C[];   // ",-NETCFUP"
 extern const char D_0043D978[];
 extern const char D_0043D984[];   // ","
 extern const char D_0043D988[];   // "%s%s"
@@ -105,9 +110,5 @@ void func_00402100(void);
 int func_00402135(const char *file, const char *parameters, int wait);
 int func_00402190(void);
 int func_004021EE(const char *parameters);
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif

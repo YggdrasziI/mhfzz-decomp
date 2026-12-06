@@ -1,7 +1,5 @@
 #include "mhf/launcher.h"
 
-extern "C" {
-
 // Builds "<game name> <text>" in a shared buffer and returns the buffer.
 char *func_00401D40(const char *text) {
     sprintf_s(D_00449710, 0x104, D_0043D8A0, D_0043D7F0, text);
@@ -33,6 +31,4 @@ int func_00401DA7(const char *text) {
     }
     CloseHandle(handle);
     return 1;
-}
-
 }

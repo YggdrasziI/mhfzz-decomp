@@ -2,8 +2,6 @@
 
 #include <shellapi.h>
 
-extern "C" {
-
 // Copies a file of the launcher's directory, trying up to ten times.
 int func_00402003(const char *from, const char *to) {
     WIN32_FIND_DATAA data;
@@ -75,17 +73,13 @@ int func_00402190(void) {
 }
 
 int func_004021EE(const char *parameters) {
-    UINT id;
-
     if (!func_00402003(D_0043D924, D_0043D8F8)) {
-        id = 0x3F1;
-    } else if (!func_00402135(D_0043D8F8, parameters, 0)) {
-        id = 0x3F2;
-    } else {
-        return 1;
+        func_00401894(0x10, func_004018BF(0x3F1));
+        return 2;
     }
-    func_00401894(0x10, func_004018BF(id));
-    return 2;
-}
-
+    if (!func_00402135(D_0043D8F8, parameters, 0)) {
+        func_00401894(0x10, func_004018BF(0x3F2));
+        return 2;
+    }
+    return 1;
 }

@@ -6,19 +6,28 @@
 
 #include "mhf/launcher.h"
 
+#pragma warning(disable : 4035)
+// Inlined in WinMain at 0x40279F: returns 1 through inline assembly.
+static int inline_0040279F(void) {
+    __asm { mov eax, 1 }
+}
+#pragma warning(default : 4035)
+
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR line, int show) {
     char path[0x400];
-    char buffer[0x400];
     char dir[0x100];
+    char buffer[0x400];
     char ext[0x100];
     char fname[0x100];
     char drive[3];
     Launcher *launcher;
     int result;
+    const char *name;
 
-    memset(&D_00447178, 0, sizeof(Launcher));
-    D_00447178.unk0 = instance;
-    D_00449190 = &D_00447178;
+    launcher = &D_00447178;
+    memset(launcher, 0, sizeof(Launcher));
+    launcher->unk0 = instance;
+    D_00449190 = launcher;
     GetModuleFileNameA(GetModuleHandleA(NULL), path, 0x400);
     _splitpath_s(path, drive, 3, dir, 0x100, fname, 0x100, ext, 0x100);
     sprintf_s(D_00449190->unk14, 0x400, D_0043D988, drive, dir);
@@ -70,6 +79,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR line, int show)
             return -1;
         }
         D_00449194 = GetKeyboardLayout(0);
+        if (!inline_0040279F()) {
+            return -1;
+        }
         launcher = D_00449190;
         launcher->unk18B0 = func_00401868;
         launcher->unk18AC = func_0040187A;
@@ -94,8 +106,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR line, int show)
             if (D_00449194 != NULL) {
                 ActivateKeyboardLayout(D_00449194, 0x10B);
             }
-            sprintf_s(buffer, 0x400, D_0043D988, D_00449190->unk14,
-                      D_00449190->unk1D94 == 1 ? D_0043D9BC : D_0043D9B0);
+            name = D_0043D9B0;
+            if (D_00449190->unk1D94 == 1) {
+                name = D_0043D9BC;
+            }
+            sprintf_s(buffer, 0x400, D_0043D988, D_00449190->unk14, name);
             D_004491EC = LoadLibraryA(buffer);
             if (D_004491EC == NULL) {
                 func_00401894(0x10, func_004018BF(0x3FA), D_0043D9C8);
