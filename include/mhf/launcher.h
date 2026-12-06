@@ -39,15 +39,16 @@ typedef struct Launcher {
     HANDLE unk1828;          // released with ReleaseMutex, then closed
     char unk182C[0x40];      // name made from the mutex name by 0x401D40
     char unk186C[0x40];      // settings file name ("mhf.ini", "mhf2.ini")
-    void *unk18AC;           // function
-    void *unk18B0;           // function
-    void *unk18B4;           // function
-    char pad18B8[0x4A0];
+    void (*unk18AC)(void *unk);    // 0x40187A
+    void (*unk18B0)(void);         // 0x401868
+    int (*unk18B4)(void *unk);     // 0x40188B
+    void *unk18B8;           // result of 0x405E40
+    char pad18BC[0x49C];
     int unk1D58;
     char pad1D5C[0x38];
     int unk1D94;             // 1: mhfo-hd.dll, else mhfo.dll
     char pad1D98[0xE8];
-    void *unk1E80;
+    struct Unk004491A8 *unk1E80;   // made by 0x406016
     char pad1E84[0x18C];
 } Launcher;                  // 0x2010 bytes (cleared by WinMain)
 
@@ -118,8 +119,56 @@ int func_00401DA7(const char *text);
 int func_00401E6F(char *line);
 void func_00401868(void);
 void func_0040187A(void *unk);
-void func_0040188B(void);
-void *func_00406016(void);
+int func_0040188B(void *unk);
+void func_004018EA(void);
+void *func_00405E40(void);
+void func_004215C0(void *unk);
+int func_00421890(void *unk);
+
+// What 0x406016 fills and returns; WinMain stores it in the launcher.
+typedef struct Unk004491A8 {
+    int unk0;
+    int unk4;
+    void *unk8;
+    int unkC;
+    int unk10;
+    void *unk14;
+    void (*unk18)(void);     // 0x40605E; signature unknown
+    int unk1C;
+    void (*unk20)(void);     // 0x40609C; signature unknown
+} Unk004491A8;               // 0x24 bytes (cleared by 0x406016)
+
+extern Unk004491A8 D_004491A8;
+extern char D_00449198[];
+extern char D_004491D4[];
+void func_0040605E(void);
+void func_0040609C(void);
+Unk004491A8 *func_00406016(void);
+
+// The bitmap of the dialog 0x66 and its memory device context.
+typedef struct Unk00447164 {
+    HBITMAP unk0;
+    HGDIOBJ unk4;            // what the device context held before the bitmap
+    HDC unk8;
+    int unkC;                // width
+    int unk10;               // height
+} Unk00447164;
+
+extern Unk00447164 *D_00447160;
+extern Unk00447164 D_00447164;
+extern HFONT D_00449188[2];
+extern char D_00449608[];          // text drawn by 0x402B70
+extern COLORREF D_00444EC0[];
+extern int D_00449C1C;             // timer ticks of the dialog
+extern int D_00449C20;             // blink state of the dialog text
+
+void func_00402A20(HWND window);
+void func_00402A95(int message, HWND window);
+void func_00402B70(HWND window, int font, int color, const char *format, ...);
+void func_00402C1E(HWND window, int width, int height);
+void func_00402C98(HWND window);
+void func_00402D39(void);
+void func_00402D60(HWND window);
 int func_00402242(int result);
 void func_0040247B(const char *text);
 int func_00401E0A(void);
