@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Compile source units with /GL, link them with /LTCG against the original image's
+addresses, and compare every function with the original, relocation targets
+included.
+
+    python tools/link_compare.py [--module mhf] [-v] [--keep <dir>] [sources...]
+
+Default sources: `src/<module>/**/*.cpp`. Functions and globals carry address names
+(`func_<address>`, `D_<address>`, C linkage). What the sources do not define is
+given to the linker as absolute symbols: `func_` / `D_` names at the address of
+their name, imports at their slot of the original import address table. So the
+linked code refers to the original addresses, and nothing but the units is linked.
+
+A function is identical when its instructions are the original's, where:
+- a direct call or jump out of the function reaches the same address, or one of
+  our functions named after that address;
+- an address operand is equal, or points in our image to a symbol named after the
+  original address, or to bytes equal to the original's at that address (string
+  and constant literals).
+
+The last line is `<identical>/<functions> identical`.
+"""
+
+import argparse
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+from capstone import x86_const as x86
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "pe"))
+import functions  # noqa: E402
+import pe  # noqa: E402
+
+OUR_BASE = 0x70000000          # far from any original address
+ADDR_NAME = re.compile(r"^_?(?:func|D)_([0-9A-Fa-f]{8})$")
+UNRESOLVED = re.compile(r"unresolved external symbol (\S+)")
+MAP_LINE = re.compile(r"^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8}) (f )?\s*(?:i )?\s*(\S+)$", re.M)
+
+
+def import_slots(img: pe.Image) -> dict:
+    """{imported name: address of its slot in the original import address table}."""
+    out = {}
+    rva, _ = img.directory("import")
+    while rva:
+        ilt, _, _, name, iat = struct.unpack("<5I", img.read_rva(rva, 20))
+        if not name and not iat:
+            break
+        thunk, k = ilt or iat, 0
+        while True:
+            (v,) = struct.unpack("<I", img.read_rva(thunk + 4 * k, 4))
+            if not v:
+                break
+            if not v >> 31:
+                out[img.cstring(v + 2)] = img.image_base + iat + 4 * k
+            k += 1
+        rva += 20
+    return out
+
+
+def absolute_object(symbols: dict) -> bytes:
+    """A COFF object with no section that defines `symbols` as absolute values."""
+    strings, records = b"", b""
+    for name, value in sorted(symbols.items()):
+        raw = name.encode("latin-1")
+        if len(raw) <= 8:
+            field = raw.ljust(8, b"\0")
+        else:
+            field = struct.pack("<II", 0, 4 + len(strings))
+            strings += raw + b"\0"
+        records += field + struct.pack("<IhHBB", value, -1, 0, 2, 0)
+    header = struct.pack("<HHIIIHH", 0x14C, 0, 0, 20, len(symbols), 0, 0)
+    return header + records + struct.pack("<I", 4 + len(strings)) + strings
+
+
+def stub_object(names: list) -> bytes:
+    """A COFF object whose code section holds one `int3` per name, each named.
+
+    A call to an absolute symbol is turned into a call through a pointer; a call to
+    a stub stays direct, and the map tells which original function the stub is."""
+    code = b"\xCC" * len(names)
+    strings, records = b"", b""
+    for i, name in enumerate(names):
+        raw = name.encode("latin-1")
+        if len(raw) <= 8:
+            field = raw.ljust(8, b"\0")
+        else:
+            field = struct.pack("<II", 0, 4 + len(strings))
+            strings += raw + b"\0"
+        records += field + struct.pack("<IhHBB", i, 1, 0x20, 2, 0)
+    data_at = 20 + 40
+    section = b".text\0\0\0" + struct.pack("<IIIIIIHHI", 0, 0, len(code), data_at, 0, 0, 0, 0,
+                                             0x60100020)   # code, execute, read, align 1
+    header = struct.pack("<HHIIIHH", 0x14C, 1, 0, data_at + len(code), len(names), 0, 0)
+    return header + section + code + records + struct.pack("<I", 4 + len(strings)) + strings
+
+
+def run(cmd: list, cwd: Path, env: dict) -> subprocess.CompletedProcess:
+    return subprocess.run([str(c) for c in cmd], cwd=cwd, env=env, capture_output=True,
+                          text=True, errors="replace")
+
+
+class Comparison:
+    def __init__(self, ours: pe.Image, orig: pe.Image, names: dict):
+        self.ours, self.orig = ours, orig
+        self.our_code, self.orig_code = functions.Code(ours), functions.Code(orig)
+        self.names = names                      # {our address: symbol name}
+        self.our_end = ours.image_base + ours.size_of_image
+
+    def in_ours(self, va: int) -> bool:
+        return self.ours.image_base <= va < self.our_end
+
+    def same_target(self, ours: int, orig: int) -> bool:
+        if ours == orig:
+            return True
+        if not self.in_ours(ours):
+            return False
+        m = ADDR_NAME.match(self.names.get(ours, ""))
+        if m:
+            return int(m.group(1), 16) == orig
+        # an unnamed item of our image (literal): same bytes as the original's
+        a = self.ours.read_rva(ours - self.ours.image_base, 256)
+        b = self.orig.read_rva(orig - self.orig.image_base, 256)
+        if not a or not b:
+            return False
+        n = a.index(b"\0") + 1 if b"\0" in a else len(a)
+        return a[:max(n, 4)] == b[:max(n, 4)]
+
+    def function(self, ours_va: int, orig_va: int) -> tuple:
+        """(differences of one function, its size); no difference = identical."""
+        end = self.our_code.follow(ours_va)["end"]
+        diffs, off = [], 0
+        while ours_va + off < end:
+            a = self.our_code.insn(ours_va + off)
+            b = self.orig_code.insn(orig_va + off)
+            where = f"+{off:#x}"
+            if a is None or b is None:
+                diffs.append(f"{where}: cannot disassemble")
+                break
+            if a.size != b.size or a.mnemonic != b.mnemonic:
+                diffs.append(f"{where}: {a.mnemonic} {a.op_str} | {b.mnemonic} {b.op_str}")
+                if a.size != b.size:
+                    break
+            elif bytes(a.bytes) != bytes(b.bytes) or self.leaves(a, ours_va, end):
+                if not self.operands_match(a, b, ours_va, end):
+                    diffs.append(f"{where}: {a.mnemonic} {a.op_str} | {b.mnemonic} {b.op_str}")
+            off += a.size
+        return diffs, end - ours_va
+
+    def leaves(self, ins, start: int, end: int) -> bool:
+        """A direct call or jump whose target is outside the function."""
+        if x86.X86_GRP_CALL in ins.groups or x86.X86_GRP_JUMP in ins.groups:
+            op = ins.operands[0]
+            return op.type == x86.X86_OP_IMM and not start <= (op.imm & 0xFFFFFFFF) < end
+        return False
+
+    def operands_match(self, a, b, start: int, end: int) -> bool:
+        if x86.X86_GRP_CALL in a.groups or x86.X86_GRP_JUMP in a.groups:
+            oa, ob = a.operands[0], b.operands[0]
+            if oa.type == x86.X86_OP_IMM and ob.type == x86.X86_OP_IMM:
+                ta, tb = oa.imm & 0xFFFFFFFF, ob.imm & 0xFFFFFFFF
+                if start <= ta < end:                       # inside the function
+                    return ta - a.address == tb - b.address
+                return bytes(a.bytes[:a.size - 4]) == bytes(b.bytes[:b.size - 4]) and \
+                    self.same_target(ta, tb)
+        ba, bb = bytes(a.bytes), bytes(b.bytes)
+        fields = [(a.disp_offset, a.disp_size), (a.imm_offset, a.imm_size)]
+        covered = set()
+        for offset, size in fields:
+            if offset and size == 4:
+                va, vb = struct.unpack_from("<I", ba, offset)[0], struct.unpack_from("<I", bb, offset)[0]
+                if va != vb and not self.same_target(va, vb):
+                    return False
+                covered.update(range(offset, offset + 4))
+        return all(ba[i] == bb[i] for i in range(len(ba)) if i not in covered)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("sources", nargs="*", type=Path)
+    ap.add_argument("--module", default="mhf")
+    ap.add_argument("--version", default=None)
+    ap.add_argument("--keep", type=Path, help="work folder to keep (objects, map, image)")
+    ap.add_argument("-v", "--verbose", action="store_true", help="list the differences")
+    ap.add_argument("--report", type=Path, help="write `<address> <size> <identical 1/0>` lines")
+    ap.add_argument("--check", action="store_true", help="fail when a function is not identical")
+    args = ap.parse_args()
+
+    config = tomllib.loads((ROOT / "decomp.toml").read_text(encoding="utf-8"))
+    version = args.version or config["versions"][0]
+    module = config["modules"][args.module]
+    compiler = config["compiler"]
+    cl = ROOT / compiler["path"]
+    tc = cl.parent.parent
+    env = dict(os.environ)
+    env["PATH"] = f"{cl.parent};{env['PATH']}"
+    env["INCLUDE"] = f"{ROOT / 'include'};{tc / 'include'};{tc / 'sdk' / 'include'}"
+    env["LIB"] = f"{tc / 'lib'};{tc / 'sdk' / 'lib'}"
+    sources = [s.resolve() for s in args.sources] or sorted((ROOT / "src" / args.module).rglob("*.cpp"))
+    if not sources:
+        sys.exit(f"no source in src/{args.module}")
+    orig = pe.load(ROOT / "orig" / version / module["file"])
+
+    work = args.keep.resolve() if args.keep else Path(tempfile.mkdtemp())
+    work.mkdir(parents=True, exist_ok=True)
+    objects = []
+    for i, src in enumerate(sources):
+        obj = f"{i:03}_{src.stem}.obj"
+        done = run([cl, "/nologo", "/c", "/GL", *compiler["flags"].split(), f"/Fo{obj}", src], work, env)
+        if done.returncode:
+            sys.exit(done.stdout + done.stderr)
+        objects.append(obj)
+
+    link = [cl.parent / "link.exe", "/nologo", "/DLL", "/NOENTRY", "/LTCG", "/OPT:NOREF", "/OPT:NOICF",
+            f"/BASE:{OUR_BASE:#x}", "/FIXED", "/MAP:out.map", "/OUT:out.dll", *objects]
+    first = run(link, work, env)
+    wanted = sorted(set(UNRESOLVED.findall(first.stdout)))
+    slots, symbols, stubs, unknown = import_slots(orig), {}, [], []
+    for name in wanted:
+        m = ADDR_NAME.match(name)
+        imported = re.match(r"^__imp__?(.+?)(?:@\d+)?$", name)
+        if m and name.lstrip("_").startswith("func_"):
+            stubs.append(name)
+        elif m:
+            symbols[name] = int(m.group(1), 16)
+        elif imported and imported.group(1) in slots:
+            symbols[name] = slots[imported.group(1)]
+        else:
+            unknown.append(name)
+    if unknown:
+        sys.exit("symbols with no original address: " + ", ".join(unknown))
+    if symbols:
+        (work / "absolute.obj").write_bytes(absolute_object(symbols))
+        link.append("absolute.obj")
+    if stubs:
+        (work / "stubs.obj").write_bytes(stub_object(stubs))
+        link.append("stubs.obj")
+    second = run(link, work, env)
+    if second.returncode:
+        sys.exit(second.stdout + second.stderr)
+
+    ours = pe.load(work / "out.dll")
+    names = {}
+    ours_functions = []
+    for name, address, is_function, owner in MAP_LINE.findall((work / "out.map").read_text(errors="replace")):
+        va = int(address, 16)
+        if ours.image_base <= va < ours.image_base + ours.size_of_image:
+            names.setdefault(va, name)
+            if is_function and owner != "stubs.obj" and ADDR_NAME.match(name) \
+                    and name.lstrip("_").startswith("func_"):
+                ours_functions.append((int(ADDR_NAME.match(name).group(1), 16), va, name.lstrip("_")))
+
+    comparison = Comparison(ours, orig, names)
+    good, matched, lines = 0, 0, []
+    for orig_va, our_va, name in sorted(ours_functions):
+        diffs, size = comparison.function(our_va, orig_va)
+        lines.append(f"{orig_va:08X} {size:#x} {0 if diffs else 1}")
+        if not diffs:
+            good += 1
+            matched += size
+            print(f"{name}: identical ({size:#x} bytes)")
+        else:
+            print(f"{name}: {len(diffs)} instructions differ")
+            if args.verbose:
+                for line in diffs[:40]:
+                    print(f"    {line}")
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print(f"{good}/{len(ours_functions)} identical, {matched} bytes")
+    if args.check and good != len(ours_functions):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
