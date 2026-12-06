@@ -125,3 +125,11 @@ Hypotheses, from the code only (no unpatched copy to compare with):
 
 If these are patches, the target cannot come out of a compiler at these bytes: the
 comparison will need a list of known patched bytes.
+
+Checked against other copies (2026-12-06): the `mhf.exe` of three more community
+packs (two "Renewal" packs and a French all-in-one client) has the same SHA-1 as the
+target, so none of them is an unpatched copy. The retail installer of the first
+season (ISO of 2007-09-07) holds an official `mhf.exe` (317952 bytes, timestamp
+2007-09-03, linker 8.0), but it is protected on disk (entry point at the start of an
+unnamed first section, ten imports): nothing can be read from it statically, and it
+is another build with another compiler.
