@@ -22,6 +22,14 @@ nor about exception handling or floating-point flags. `/GS` is on.
 - **Register arguments reach variadic functions too**: 0x402B70 (`window`, `font`,
   `color`, `format`, `...`) gets its two first arguments in `ecx` and `edx`; the
   plain C++ source gives that with all callers in the link.
+- **C functions and exception frames**: 0x405E60 holds a static object with a
+  constructor and has no exception frame. Its constructor only calls a function of
+  the library at 0x4215A0-0x4219B0: declared `extern "C"`, that function cannot
+  throw under `/EHsc`, and the frame goes away. So that library is C for the launcher.
+- **Inline members with a copy out of line**: the wrapper class of unit 0x405D89 has
+  its members defined in the class; each is expanded in its callers and still has
+  its own copy (0x405D89 to 0x405DB9), the constructor's with `this` and its
+  argument replaced by their only values.
 - **Template code is launcher code.** The stream and string functions of the C++
   headers are generated in the launcher with the same flags and register
   conventions of their own; 12 of them are identical so far

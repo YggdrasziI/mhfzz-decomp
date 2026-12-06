@@ -68,6 +68,12 @@ through a pointer by the linker, hence the stubs.
   the second, which a `goto` from the first case to a label in the second gives.
 - **Where the shared `return 0` sits** (0x402DA5): a `case` that ends with `return 0;`
   instead of `break;` keeps the `xor eax, eax` in its block; the other cases jump to it.
+- **Cases that store their own constant** (0x405DD5): `mov ecx, 0x3F3; cmp edi, ecx; je`
+  comes from one `case` per value, each storing its constant; a shared body storing
+  the tested variable gives a range test.
+- **Unsigned result** (0x405E60): `ja`/`je` pairs in a `switch` mean the value is unsigned.
+- **A call per case** (0x405E60): `push id; jmp` to one call is `text = f(id); break;`
+  in every case, not an `id` variable and one call after the `switch`.
 - **A name the tool does not know**: `link_compare.py -v` lists the symbols that
   identical instructions reach, with the original address: add them to
   `config/zz/mhf/symbols.txt` (`free` when the original passes arguments in

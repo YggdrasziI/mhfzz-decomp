@@ -105,3 +105,23 @@ have to be found by disassembly.
 | `mhl.dll` | `mhLaunchDLL_Main` | `USER32` 89, `ws2_32` 24, `ole32` 14, `oleaut32` 11, `d3d8`, `dinput8` |
 | `mhfo-hd.dll` | `DLL_SetWindowHn`, `mhDLL_Main`, `mhDLL_ToolMain` | `d3d9`, `d3dx9_43` 28, `dsound`, `dinput8`, `ogg` 17, `vorbis` 17, `gdiplus` 8, `ws2_32` 21 |
 | `mhfo.dll` | `mhDLL_Main` | `d3d8`, `dsound`, `dinput8`, `ogg` 17, `vorbis` 17, `gdiplus` 8, `ws2_32` 21 |
+
+## Suspected patches in the `mhf.exe` dump
+
+Hypotheses, from the code only (no unpatched copy to compare with):
+
+- **0x40279F, WinMain**: `mov eax, 1` (5 bytes) followed by `test eax, eax; je`. A
+  compiler folds such a test; a 5-byte `call` whose result is tested fits the place.
+  The function at 0x405E60 (start of the library whose messages are titled
+  "GameGuard Error!", returns 1 on success) has no caller in the image and is the
+  only candidate found. Supporting fact: with a call there, WinMain's locals come out
+  in the original order in the frame; with inline assembly returning 1 they do not
+  (`notes/COMPILER.md`). Not explained by it: the start of WinMain then keeps the
+  command line in a register where the target copies it to the stack.
+- **0x405FC3, in 0x405E60**: `ja` (0x77) after `test eax, eax`, where the sources give
+  `je` (0x74) for `if (text != NULL) { message; return 0; } return 1;` and `jne` for
+  the opposite test; the rest of the function is identical. As written in the
+  target, a failure shows no message and returns 1.
+
+If these are patches, the target cannot come out of a compiler at these bytes: the
+comparison will need a list of known patched bytes.
