@@ -64,3 +64,7 @@
 00403C09 function ?str@?$basic_stringbuf@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@XZ free
 # atox.obj of libcmt: the function after _atol (0x4083FD) that only jumps to it; same bytes as other members, so the library match leaves it out.
 0040842C function _atoi
+# Wrapper class of unit 0x405D89: constructor, destructor and the exit handler of its static object.
+00405D89 function ??0Unk00449600@@QAE@PBD@Z
+00405D9A function ??1Unk00449600@@QAE@XZ
+00439F6C function ??__Fobject@?1??func_00405E60@@YAHXZ@YAXXZ

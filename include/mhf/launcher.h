@@ -42,8 +42,10 @@ typedef struct Launcher {
     void (*unk18AC)(void *unk);    // 0x40187A
     void (*unk18B0)(void);         // 0x401868
     int (*unk18B4)(void *unk);     // 0x40188B
-    void *unk18B8;           // result of 0x405E40
-    char pad18BC[0x49C];
+    int unk18B8;             // result of 0x405E40
+    int unk18BC;             // message received by 0x405DD5
+    int unk18C0;             // its argument
+    char pad18C4[0x494];
     int unk1D58;
     char pad1D5C[0x38];
     int unk1D94;             // 1: mhfo-hd.dll, else mhfo.dll
@@ -121,9 +123,21 @@ void func_00401868(void);
 void func_0040187A(void *unk);
 int func_0040188B(void *unk);
 void func_004018EA(void);
-void *func_00405E40(void);
+int func_00405E40(void);
+int func_00405E60(void);
+// Library at 0x4215A0-0x4219B0: C functions (a C++ caller gets no exception frame).
+extern "C" {
+int func_004215A0(void);
 void func_004215C0(void *unk);
+void func_004215F0(const char *name);
+int func_00421830(void);
 int func_00421890(void *unk);
+int func_004218E0(void *unk);
+void func_004219B0(void);
+}
+extern const char D_0043DB94[];   // "MonsterHJP"
+extern const char D_0043DBA0[];   // "[%s]\n(%lu)"
+extern const char D_0043DBAC[];   // "GameGuard Error!"
 
 // What 0x406016 fills and returns; WinMain stores it in the launcher.
 typedef struct Unk004491A8 {
@@ -133,16 +147,21 @@ typedef struct Unk004491A8 {
     int unkC;
     int unk10;
     void *unk14;
-    void (*unk18)(void);     // 0x40605E; signature unknown
-    int unk1C;
-    void (*unk20)(void);     // 0x40609C; signature unknown
+    int (*unk18)(void);      // 0x40605E
+    void (*unk1C)(int unk);  // called by 0x406070; set outside the launcher
+    char *(*unk20)(void);    // 0x40609C
 } Unk004491A8;               // 0x24 bytes (cleared by 0x406016)
 
 extern Unk004491A8 D_004491A8;
-extern char D_00449198[];
+// 16 bytes copied by 0x406070 from the argument of the message 0x3F9.
+typedef struct Unk00449198 {
+    int unk0[4];
+} Unk00449198;
+
+extern Unk00449198 D_00449198;
 extern char D_004491D4[];
-void func_0040605E(void);
-void func_0040609C(void);
+int func_0040605E(void);
+char *func_0040609C(void);
 Unk004491A8 *func_00406016(void);
 
 // The bitmap of the dialog 0x66 and its memory device context.

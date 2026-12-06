@@ -29,3 +29,4 @@
 00405B79  # C++ library template code generated in the launcher: 6 instructions differ, not analysed
 00403C09  # C++ library template code generated in the launcher: this and the result pointer arrive the other way round (all its callers are in the sources)
 00401E6F  # same instructions; the constant 1 is kept in ebx where the original uses edi (source forms tried change nothing)
+00405E60  # one byte: the jump after the test of the loaded string is ja (0x77) in the target; the sources give je or jne. Suspected patch of the dump (the function has no caller left, see WinMain)
