@@ -19,8 +19,13 @@ A fourth object calls every source function that the original also reaches from
 code the sources lack (a direct call from elsewhere, or its address stored): such a
 function must keep its standard convention. The others are left to the linker,
 which may pass their arguments in registers as the original does; `-v` lists them.
-Names that are not address names (`___security_cookie`) are in
-`config/zz/mhf/symbols.txt`.
+Names that are not address names are in `config/zz/mhf/runtime_symbols.txt`
+(generated: `python tools/pe/libmatch.py orig/zz/mhf.exe <libcmt.lib> <libcpmt.lib>
+-o config/zz/mhf/runtime_symbols.txt`) and `config/zz/mhf/symbols.txt` (by hand,
+wins). The link uses no library: a runtime function is a stub at its original
+address; a copy of library template code that the sources generate is not
+compared. A symbol with no known address is linked as a stub and counted: what
+refers to it differs.
 
 A function that differs stays in the sources only when
 `config/zz/mhf/unfinished.txt` lists it with what differs: removing it would change

@@ -106,6 +106,22 @@ Seen on the first units of `src/mhf` (`tools/link_compare.py`, 2026-12-06):
   `str()` 0x40336A, destructor 0x402461: template code of the launcher, to
   identify). 0x402242 has an exception frame (prologue helper 0x409A93); 0x402534
   has none.
+- **Runtime and C++ library code** (`tools/pe/libmatch.py`, 2026-12-06): 1430 code
+  sections of `libcmt.lib` and `libcpmt.lib` are found in `mhf.exe`, relocations
+  left out (176526 bytes, 1229 names in `config/zz/mhf/runtime_symbols.txt`). It
+  proves 0x402534 is `_WinMain@16` (called by the start-up code of `wincrt0.obj`),
+  0x407B7B `sprintf_s`, 0x412DD0 `memset`, 0x4084F6 `_splitpath_s`, 0x407832
+  `_mbsicmp`, 0x409A93 `__EH_prolog3_GS`. Some names lie in the launcher's own
+  area (0x4012C6 `std::locale::facet::_Incref`...): template and inline code of
+  the C++ headers, the same bytes in the library and in the launcher. 1145
+  sections are found at several places and stay unnamed.
+- **WinMain written, not identical** (`src/mhf/unit_00402534.cpp`). With it in the
+  link 0x402100, 0x402190 and 0x40247B are identical: the alignment rule above is
+  confirmed on real code. Left in WinMain: the original keeps a copy of `line` in
+  a stack slot (ours keeps it in a register, which shifts every register after
+  it), tests a constant 1 that is not folded after `GetKeyboardLayout`
+  (`mov eax, 1; test eax, eax; je`: an inlined function returning 1 is the usual
+  cause; one attempt was not inlined), and calls `str()` with the stream in `eax`.
 - **Import names.** The import table has `lstrcat`, `lstrcpy`, `lstrcpyn`,
   `lstrlen`, `lstrcmp` without the `A` the SDK macros add (the import library
   exports both spellings): the sources called them under these names without the
