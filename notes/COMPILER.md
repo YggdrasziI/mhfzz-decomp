@@ -89,15 +89,27 @@ Seen on the first units of `src/mhf` (`tools/link_compare.py`, 2026-12-06):
   for it (0x401D69 lost its parameter when its only caller in the link passed a
   constant). `link_compare.py` therefore adds a native object that calls every
   source function the original also calls from code the sources lack.
-- **Stack alignment travels up the call tree** (hypothesis from four functions that
-  do not match yet: 0x402003, 0x402100, 0x402190, 0x4021EE). 0x402003 and 0x402091
-  hold a `WIN32_FIND_DATAA` that the compiler places 8-aligned. In the original
-  they do not realign the stack, and one caller (0x4021EE) reserves an extra slot
-  (`push ecx`): the alignment is kept statically by the callers. In our link the
-  callers are entered from native code, so they realign (`and esp, -8`). The
-  callers of these functions lead to 0x402534 (0x4EC bytes, no direct caller in
-  the launcher: probably the program's entry function, not proven). Expected:
-  they match once the chain 0x40247B, 0x402242, 0x402534 is written.
+- **Stack alignment is set once, at the top of the call tree.** `WIN32_FIND_DATAA`
+  is placed 8-aligned (a `char[0x140]` in its place removes the effect). A function
+  holding one (0x402003, 0x402091) does not realign the stack in the original: its
+  callers keep the stack 8-aligned with padding (4 unused bytes in the frame of
+  0x40247B, a `push ecx` in 0x4021EE), up to 0x402534, which starts with
+  `and esp, -8` and returns with `ret 0x10` (four stack arguments, standard call:
+  the program's entry function as the runtime calls it; name not proven).
+  Checked with a stand-in for 0x402534 kept out of the repository: when the top
+  function has no 8-aligned local, its callees realign themselves (0x402100,
+  0x402190 differ); when it has one, it realigns once and 0x402100, 0x402190 and
+  0x40247B come out identical. 0x402003 and 0x4021EE still differ: their chain
+  goes through 0x402242, not written.
+- So five functions wait for 0x402534 and 0x402242 (`config/zz/mhf/unfinished.txt`).
+  Both use `std::ostringstream` (constructor 0x4032D8, `<<` 0x4056E4 and 0x40586C,
+  `str()` 0x40336A, destructor 0x402461: template code of the launcher, to
+  identify). 0x402242 has an exception frame (prologue helper 0x409A93); 0x402534
+  has none.
+- **Import names.** The import table has `lstrcat`, `lstrcpy`, `lstrcpyn`,
+  `lstrlen`, `lstrcmp` without the `A` the SDK macros add (the import library
+  exports both spellings): the sources called them under these names without the
+  macros. `include/mhf/launcher.h` declares them so.
 
 Not established: the linker's function order and inlining decisions over the whole
 launcher; whether the rule above holds for inlining and calling conventions (a
