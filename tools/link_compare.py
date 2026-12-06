@@ -6,7 +6,7 @@ included.
     python tools/link_compare.py [--module mhf] [-v] [--keep <dir>] [sources...]
 
 Default sources: `src/<module>/**/*.cpp`. Functions and globals carry address names
-(`func_<address>`, `D_<address>`, C linkage; other names in `config/<version>/<module>/symbols.txt`).
+(`func_<address>`, `D_<address>`, C linkage; other names in `config/<version>/<module>/symbols.txt` and `runtime_symbols.txt`).
 What the sources do not define is
 given to the linker as absolute symbols: `func_` / `D_` names at the address of
 their name, imports at their slot of the original import address table. So the
@@ -265,53 +265,65 @@ def main() -> None:
             sys.exit(done.stdout + done.stderr)
         objects.append(obj)
 
-    link = [cl.parent / "link.exe", "/nologo", "/DLL", "/NOENTRY", "/LTCG", "/OPT:NOREF", "/OPT:NOICF",
+    link = [cl.parent / "link.exe", "/nologo", "/DLL", "/NOENTRY", "/NODEFAULTLIB", "/LTCG", "/OPT:NOREF", "/OPT:NOICF",
             f"/BASE:{OUR_BASE:#x}", "/FIXED", "/MAP:out.map", "/OUT:out.dll", *objects]
-    first = run(link, work, env)
-    wanted = sorted(set(UNRESOLVED.findall(first.stdout)))
     slots, symbols, stubs, unknown = import_slots(orig), {}, [], []
     known = {}          # {linker name: (address, kind)}, names that are not address names
-    listed = ROOT / "config" / version / args.module / "symbols.txt"
-    if listed.exists():
-        for line in listed.read_text(encoding="utf-8").splitlines():
-            fields = line.split("#")[0].split()
-            if fields:
-                known[fields[2]] = (int(fields[0], 16), fields[1])
-    for name in wanted:
-        m = ADDR_NAME.match(name)
-        if name in known:
-            if known[name][1] == "function":
-                stubs.append(name)
-            else:
-                symbols[name] = known[name][0]
-            continue
-        imported = re.match(r"^__imp__?(.+?)(?:@\d+)?$", name)
-        if m and name.lstrip("_").startswith("func_"):
-            stubs.append(name)
-        elif m:
-            symbols[name] = int(m.group(1), 16)
-        elif imported and imported.group(1) in slots:
-            symbols[name] = slots[imported.group(1)]
-        else:
-            unknown.append(name)
-    if unknown:
-        sys.exit("symbols with no original address: " + ", ".join(unknown))
-    if symbols:
-        (work / "absolute.obj").write_bytes(absolute_object(symbols))
-        link.append("absolute.obj")
-    if stubs:
-        (work / "stubs.obj").write_bytes(stub_object(stubs))
-        link.append("stubs.obj")
-    second = run(link, work, env)
-    if second.returncode:
-        sys.exit(second.stdout + second.stderr)
+    for listed in ("runtime_symbols.txt", "symbols.txt"):      # the hand-written list wins
+        listed = ROOT / "config" / version / args.module / listed
+        if listed.exists():
+            for line in listed.read_text(encoding="utf-8").splitlines():
+                fields = line.split("  #")[0].split()
+                if fields and not line.startswith("#"):
+                    known[fields[2]] = (int(fields[0], 16), fields[1])
 
+    def original_address(name: str):
+        m = ADDR_NAME.match(name)
+        if m:
+            return int(m.group(1), 16)
+        return known[name][0] if name in known else None
+    base_link = list(link)
+    wanted = set()
+    while True:                               # the linker names missing symbols in several rounds
+        link = list(base_link)
+        symbols, stubs, unknown = {}, [], []
+        for name in sorted(wanted):
+            m = ADDR_NAME.match(name)
+            imported = re.match(r"^__imp__?(.+?)(?:@\d+)?$", name)
+            if name in known:
+                if known[name][1] == "function":
+                    stubs.append(name)
+                else:
+                    symbols[name] = known[name][0]
+            elif m and name.lstrip("_").startswith("func_"):
+                stubs.append(name)
+            elif m:
+                symbols[name] = int(m.group(1), 16)
+            elif imported and imported.group(1) in slots:
+                symbols[name] = slots[imported.group(1)]
+            else:
+                unknown.append(name)
+        if unknown:
+            sys.exit("symbols with no original address:\n  " + "\n  ".join(unknown))
+        if symbols:
+            (work / "absolute.obj").write_bytes(absolute_object(symbols))
+            link.append("absolute.obj")
+        if stubs:
+            (work / "stubs.obj").write_bytes(stub_object(stubs))
+            link.append("stubs.obj")
+        done = run(link, work, env)
+        missing = set(UNRESOLVED.findall(done.stdout)) - wanted
+        if not missing:
+            if done.returncode:
+                sys.exit(done.stdout + done.stderr)
+            break
+        wanted |= missing
     # functions the original also uses from code the sources lack: link again with
     # their address taken by a native object
     defined = {}
     for name, address, is_function, owner in MAP_LINE.findall((work / "out.map").read_text(errors="replace")):
-        if is_function and owner not in ("stubs.obj", "<absolute>") and ADDR_NAME.match(name):
-            defined[int(ADDR_NAME.match(name).group(1), 16)] = name
+        if is_function and owner not in ("stubs.obj", "<absolute>") and original_address(name) is not None:
+            defined[original_address(name)] = name
     pinned = outside_users(orig, functions.Code(orig), sorted(defined))
     if pinned:
         (work / "pins.obj").write_bytes(pin_object([defined[a] for a in sorted(pinned)]))
@@ -328,9 +340,10 @@ def main() -> None:
         va = int(address, 16)
         if ours.image_base <= va < ours.image_base + ours.size_of_image:
             names.setdefault(va, name)
-            if is_function and owner != "stubs.obj" and ADDR_NAME.match(name) \
-                    and name.lstrip("_").startswith("func_"):
-                ours_functions.append((int(ADDR_NAME.match(name).group(1), 16), va, name.lstrip("_")))
+            if is_function and owner != "stubs.obj" and original_address(name) is not None \
+                    and (name in known or name.lstrip("_").startswith("func_")):
+                ours_functions.append((original_address(name), va, name.lstrip("_") if ADDR_NAME.match(name)
+                                       else f"{original_address(name):08X} {name}"))
 
     unfinished = set()
     listed = ROOT / "config" / version / args.module / "unfinished.txt"
