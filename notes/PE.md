@@ -132,3 +132,27 @@ Evidence (no unpatched copy of this build is known):
 Other copies checked (2026-12-06): the `mhf.exe` of three more community packs has
 the target's SHA-1. The retail installer of the first season (ISO of 2007-09-07)
 holds an official `mhf.exe` (317952 bytes, linker 8.0) that is protected on disk.
+
+## Comparison with other community copies (2026-12-06)
+
+Six copies of the client were compared with the targets (`mhf.exe`, `mhl.dll`,
+`mhfo.dll`, `mhfo-hd.dll`): two "Renewal" packs, a French all-in-one client, and two
+client folders dated 2024-08-02 and 2025-03-22.
+
+- `mhf.exe`: the same file in every copy. Its two patches are in all of them.
+- `mhl.dll`: differences in `.data` (text around 0x1005A2CB, 0x1005AA3B, 0x1005AA67:
+  server addresses and paths), in the resources and in header fields; none in
+  `.text`. Two copies are 1536 bytes longer (larger resources).
+- `mhfo.dll`, `mhfo-hd.dll`: 14-byte runs in `.data` and in the last section (text),
+  and two places of `.text` where **the target holds what a compiler emits and the
+  other copy is patched**:
+
+| Module | Address | Target | Other copy |
+|---|---|---|---|
+| `mhfo.dll` / `mhfo-hd.dll` | 0x10453850 / 0x1046D9C0 | `push ebx; push esi; push edi` | `xor eax, eax; ret` (Renewal pack) |
+| `mhfo.dll` / `mhfo-hd.dll` | 0x1068C150 / 0x106A68E0 | `mov eax, 0x14` ... `mov eax, 0x1E` | both `mov eax, 1` (copy of 2025-03-22) |
+
+So the code of the targets is not patched at the places these copies differ. It says
+nothing of places patched the same way in every copy (as in `mhf.exe`): when a
+function of these modules cannot be matched at a few bytes, compare with an older
+build before searching a source form.
