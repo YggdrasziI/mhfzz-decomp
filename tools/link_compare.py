@@ -274,10 +274,28 @@ def main() -> None:
     sources = [s.resolve() for s in args.sources] or sorted((ROOT / "src" / args.module).rglob("*.cpp"))
     if not sources:
         sys.exit(f"no source in src/{args.module}")
-    orig = pe.load(ROOT / "orig" / version / module["file"])
-
     work = args.keep.resolve() if args.keep else Path(tempfile.mkdtemp())
     work.mkdir(parents=True, exist_ok=True)
+    orig_path = ROOT / "orig" / version / module["file"]
+    orig = pe.load(orig_path)
+    # bytes of the target known to have been changed after the build: the sources are
+    # compared with the image as it was before
+    patches = ROOT / "config" / version / args.module / "patches.txt"
+    undone = 0
+    if patches.exists():
+        data = bytearray(orig_path.read_bytes())
+        for line in patches.read_text(encoding="utf-8").splitlines():
+            fields = line.split("#")[0].split()
+            if len(fields) < 3:
+                continue
+            address, now, before = int(fields[0], 16), bytes.fromhex(fields[1]), bytes.fromhex(fields[2])
+            offset = orig.rva_to_offset(address - orig.image_base)
+            if len(now) != len(before) or data[offset:offset + len(now)] != now:
+                sys.exit(f"{patches.name}: {address:08X} does not hold {fields[1]} in the target")
+            data[offset:offset + len(now)] = before
+            undone += 1
+        (work / "unpatched.bin").write_bytes(data)
+        orig = pe.load(work / "unpatched.bin")
     objects = []
     for i, src in enumerate(sources):
         obj = f"{i:03}_{src.stem}.obj"
@@ -410,6 +428,8 @@ def main() -> None:
     if args.verbose and free:
         print("only used by the sources (the linker is free to change how they are called): "
               + ", ".join(f"{a:08X}" for a in free))
+    if undone:
+        print(f"{undone} patches of the target undone before comparing ({patches.name})")
     print(f"{good}/{len(ours_functions)} identical, {matched} bytes")
     if args.check and surprises:
         sys.exit("\n".join(surprises))
