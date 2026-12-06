@@ -48,9 +48,12 @@ objects compiled with whole-program optimisation (`notes/COMPILER.md`).
 - Python tools of this repository (`tools/pe/`): PE reader, inventory, split, image.
 - Shared tools (`tools/common`, a git submodule): SHA-1 check, report gate, progress
   badges, trace guard.
-- Compiler: **not identified**. The Rich headers name Visual Studio 2010 SP1 tools
-  (build 40219); this is evidence about the objects, not a proven compiler and flag
-  set. Evidence and probes: `notes/COMPILER.md`.
+- Compiler: Visual C++ 2010 SP1 (`cl.exe` 16.00.40219.01, `link.exe`
+  10.00.40219.01), the tool build the Rich headers name; **flags not identified**,
+  no game function compiled yet. `tools/msvc10_extract.py` builds a portable
+  toolchain folder (`build/compilers/msvc10sp1/`) from the user's own Visual Studio
+  2010 and Service Pack 1 media, without installing them. Evidence and probes:
+  `notes/COMPILER.md`.
 - Planned, not in place: objdiff for COFF objects, a delinker for the target objects.
 
 ## Build pipeline

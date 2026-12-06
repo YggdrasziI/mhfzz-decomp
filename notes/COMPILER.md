@@ -1,7 +1,44 @@
 # Compiler
 
-Status (2026-12-06): **not identified**. No compiler has been run against the game
-yet. What follows is evidence from the files and what remains to be proven.
+Status (2026-12-06): the tool generation is established (Visual C++ 2010 SP1,
+`cl.exe` 16.00.40219.01, `link.exe` 10.00.40219.01: "Checked with the tools" below);
+the **flags are not identified** and no function of the game has been compiled yet.
+
+## Checked with the tools
+
+A portable toolchain built from the owner's media by `tools/msvc10_extract.py`
+(Visual Studio 2010 + Service Pack 1) compiles, links and runs test programs.
+
+Rich headers of test programs built with it (`/O2 /MT`, a C file or the same file
+as C++), read with `tools/pe/pe_info.py`:
+
+| Build | Entry that appears for the test file |
+|---|---|
+| C file | one more object under product 0xAA, build 40219 |
+| C++ file | one more under 0xAB, build 40219 |
+| C file, `/GL` and `link /LTCG` | one object under 0xAE, build 40219 |
+| C++ file, `/GL` and `link /LTCG` | one object under 0xAF, build 40219 |
+
+The other entries of those programs: 0x9D (the linker, 1), 0x9E build 40219 (14
+assembler objects of the static runtime), 0x93 build 30729 (import library
+members of the Windows SDK v7.0A), 0x01 (imports), and the static runtime's own
+84 C and 23 C++ objects. So, in the game's Rich headers:
+
+- 0xAA / 0xAB / 0x9E / 0x9D with build 40219 are objects and tools of exactly this
+  tool build;
+- 0xAE and 0xAF are C and C++ objects compiled with `/GL`: the ~2200 objects of each
+  game DLL are **C** compiled for link-time code generation, the two of `mhf.exe`
+  are C++.
+
+Static runtime: of the 1726 48-byte chunks of a test program's `.text` (static
+`libcmt.lib` of SP1, chunks that are mostly zero or padding left out), 343 are found
+byte for byte in `mhf.exe` (0x407DD0-0x4211CF), 356 in `mhl.dll`
+(0x1003AEB0-0x1005188F) and 338 in `mhfo-hd.dll` (0x115ADB70-0x115CB1DF). Chunks
+holding an address differ by layout, so this is a lower bound. The game links the
+static C runtime of this tool generation; whether the service pack level is the
+same was not tested against the runtime without the service pack. In `mhf.exe` the
+code before 0x407DD0 (about 0x6DD0 bytes from 0x401000) is the candidate for the
+launcher's own code (hypothesis: bounds not established).
 
 ## Evidence in the files
 
@@ -17,9 +54,9 @@ yet. What follows is evidence from the files and what remains to be proven.
 
 Printed by `tools/pe/pe_info.py`. The Rich header counts the objects the linker
 read, by tool (product identifier) and tool build. The meaning of a product
-identifier is **not** in the file: the readings below come from the public
-identifier lists used by Rich-header tools (`notes/REFERENCES.md`) and are
-hypotheses until a compiler run reproduces game code.
+identifier is **not** in the file: the readings of 0xAA, 0xAB, 0xAE, 0xAF, 0x9E,
+0x9D, 0x93 and 0x01 are checked above; the others come from the public identifier
+lists used by Rich-header tools (`notes/REFERENCES.md`) and are hypotheses.
 
 | Product | Build | `mhf.exe` | `mhl.dll` | `mhfo-hd.dll` | `mhfo.dll` | Reading (hypothesis) |
 |---|---|---|---|---|---|---|
@@ -55,8 +92,8 @@ What this suggests for the work, all to be confirmed:
 
 ## To prove (probes)
 
-1. Obtain the Visual Studio 2010 SP1 x86 compiler and linker (`cl.exe` 16.00.40219,
-   `link.exe` 10.00.40219).
+1. Done: the Visual Studio 2010 SP1 x86 compiler and linker run from
+   `build/compilers/msvc10sp1/`.
 2. Probe functions copied from `mhf.exe`, compiled with candidate flags (`/O1`, `/O2`,
    `/Ox`, `/Oy`, `/GS`, `/Gy`, `/arch`, `/fp`, `/EHsc`, `/GL` with `link /LTCG`).
 3. Key question: does a function compiled **without** `/GL` come out identical to

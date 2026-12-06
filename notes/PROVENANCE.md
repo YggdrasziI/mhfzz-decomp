@@ -8,6 +8,8 @@ commit, its license (or its absence and the owner's approval) and the changes ma
 - `tools/common`: [decomp-tools](https://github.com/YggdrasziI/decomp-tools), a git
   submodule of the owner, CC0-1.0, which records its own provenance (its
   `README.md`).
+- `tools/msvc10_extract.py`: written for this project (CC0-1.0). It reads the
+  user's own Visual Studio media; no Microsoft file is copied into the repository.
 - `tools/pe/` and `tools/configure.py`: written for this project (CC0-1.0, as
   `LICENSE`). The PE and Rich header layouts come from the format's public
   documentation; no code was copied.
