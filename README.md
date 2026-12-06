@@ -43,8 +43,8 @@ Dependencies
 - [ninja](https://github.com/ninja-build/ninja/releases) in `%PATH%`
   (`pip install ninja` works too).
 
-The compiler is Visual C++ 2010 SP1 (flags not identified yet, `notes/COMPILER.md`);
-the build does not need it for now. With the Visual Studio 2010 media and the
+The compiler is Visual C++ 2010 SP1 (`notes/COMPILER.md`); the build does not need
+it for now, the probes do (`tools/msvc_probe.py`, `tools/probes/`). With the Visual Studio 2010 media and the
 Service Pack 1 media (folders or mounted images) and [7-Zip](https://www.7-zip.org/),
 on Windows:
 

@@ -49,8 +49,9 @@ objects compiled with whole-program optimisation (`notes/COMPILER.md`).
 - Shared tools (`tools/common`, a git submodule): SHA-1 check, report gate, progress
   badges, trace guard.
 - Compiler: Visual C++ 2010 SP1 (`cl.exe` 16.00.40219.01, `link.exe`
-  10.00.40219.01), the tool build the Rich headers name; **flags not identified**,
-  no game function compiled yet. `tools/msvc10_extract.py` builds a portable
+  10.00.40219.01), the tool build the Rich headers name. `/GL /O1 /Oy-` with
+  `link /LTCG` reproduces four probe functions of `mhf.exe`; the other modules are
+  not probed. `tools/msvc10_extract.py` builds a portable
   toolchain folder (`build/compilers/msvc10sp1/`) from the user's own Visual Studio
   2010 and Service Pack 1 media, without installing them. Evidence and probes:
   `notes/COMPILER.md`.

@@ -1,8 +1,55 @@
 # Compiler
 
-Status (2026-12-06): the tool generation is established (Visual C++ 2010 SP1,
-`cl.exe` 16.00.40219.01, `link.exe` 10.00.40219.01: "Checked with the tools" below);
-the **flags are not identified** and no function of the game has been compiled yet.
+Status (2026-12-06): Visual C++ 2010 SP1 (`cl.exe` 16.00.40219.01, `link.exe`
+10.00.40219.01) with `/GL /O1 /Oy-` and `link /LTCG` reproduces four functions of
+`mhf.exe` byte for byte ("Probes" below). Proven on those four functions of the
+launcher only: nothing is known yet about the flags of `mhl.dll` and the game DLLs,
+nor about `/GS`, exception handling or floating-point flags.
+
+## Probes
+
+`tools/probes/mhf_leaf.cpp`: four small functions of `mhf.exe` (0x401894, 0x4018BF,
+0x401D40, 0x401E0A), written as C++ with C linkage. Relocated words and direct call
+operands are not compared.
+
+Without link-time code generation (`tools/msvc_probe.py`, object compared):
+
+| Flags | Identical |
+|---|---|
+| `/O1 /Oy-` | 3/4 |
+| `/O1 /Oy- /GS-` | 3/4 |
+| `/O1` | 0/4 |
+| `/O2`, `/O2 /Oy-`, `/Ox`, `/Od` | 0/4 |
+
+With it (`tools/probes/ltcg_probe.py`: `/GL`, linked into a DLL with `link /LTCG`):
+
+| Flags | Identical |
+|---|---|
+| `/GL /O1 /Oy-` | 4/4 |
+| `/GL /O1 /Oy- /GS-`, `/GL /O1 /Oy- /Ob2` | 4/4 (these flags change nothing here) |
+| `/GL /O1` | 1/4 |
+| `/GL /O2 /Oy-`, `/GL /Ox /Oy-` | 0/4 |
+
+What the probes show:
+
+- **Optimisation for size with frame pointers** (`/O1 /Oy-`): `xor eax, eax; inc eax`
+  for `return 1`, `and dword ptr [mem], 0` for a store of zero, `push ebp; mov ebp,
+  esp` kept, functions not aligned (each starts where the previous one ends).
+- **What link-time code generation changes** (0x401E0A, the one function the plain
+  object misses): the function stores through a pointer read from a global, then
+  reads the global again. Compiled alone, the compiler reloads the global after the
+  store (the store could change it); in the whole program it knows the global's
+  address is never taken, keeps the pointer in a register and picks other registers.
+  A file-local (`static`) global written by another function of the file gives the
+  same code without `/GL` (4/4): useful to try a function quickly, not for the
+  build, where the symbol must be the real one.
+- So: a function's code can depend on the rest of the program. Comparing an object
+  compiled alone is a fast first check that is right for most small functions; the
+  reference is a link with `/LTCG`.
+
+Not established: the linker's function order and inlining decisions over the whole
+launcher, and whether a partial program (some functions from C, the rest not
+available as `/GL` objects) gives the same code as the full one.
 
 ## Checked with the tools
 
@@ -94,11 +141,13 @@ What this suggests for the work, all to be confirmed:
 
 1. Done: the Visual Studio 2010 SP1 x86 compiler and linker run from
    `build/compilers/msvc10sp1/`.
-2. Probe functions copied from `mhf.exe`, compiled with candidate flags (`/O1`, `/O2`,
-   `/Ox`, `/Oy`, `/GS`, `/Gy`, `/arch`, `/fp`, `/EHsc`, `/GL` with `link /LTCG`).
-3. Key question: does a function compiled **without** `/GL` come out identical to
-   the game's code when the function is not affected by cross-file inlining? If
-   yes, units can be compared object by object; if not, comparison needs a link.
+2. Done for four functions of `mhf.exe` ("Probes" above). Left: functions with
+   local buffers (`/GS`), exception handling (`/EHsc`), floating point (`/arch`,
+   `/fp`), larger functions with inlining; the same for `mhl.dll` and the game DLLs
+   (their functions are 16-aligned, which `/O1` does not give: another flag set,
+   hypothesis).
+3. Answered for these probes: without `/GL` most functions come out identical, but
+   not all; the reference comparison needs a link with `/LTCG`.
 4. Identify the statically linked runtime (version, static or DLL: the import
    tables show no `msvcr*.dll`, which points to a static runtime) so that its
    functions are told apart from game code.
