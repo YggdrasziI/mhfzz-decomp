@@ -37,6 +37,28 @@ protector name string was found in `mhf.exe`). Community sources name ASProtect
 (`notes/REFERENCES.md`); that is their statement, not a finding of this project.
 `mhf.exe` holds the string `GameGuard Error!` at file offset 0x3CFAC.
 
+## Community changes inside the targets
+
+Compared byte for byte with a second community copy of the same client (2026-12-06):
+
+- `mhf.exe`: identical.
+- `mhl.dll`: 94 bytes differ, all in three URL strings of `.data` (0x1005A2CB,
+  0x1005AA3B, 0x1005AA67). The target holds `http://zerulight.cc/serverlist.xml` and
+  `http://zerulight.cc/launcher/en/` (twice); the other copy holds another host in
+  the same places, with the target's header checksum left unchanged. Both hosts are
+  community servers: these three strings are **not the publisher's**, and the
+  original text is unknown.
+- `mhfo-hd.dll` and `mhfo.dll`: 3 bytes differ, at the start of one function
+  (0x1046D9C0 and 0x10453850). The target has `53 56 57` (`push ebx; push esi;
+  push edi`), the other copy `31 C0 C3` (`xor eax, eax; ret`): a patch of the other
+  copy; the target keeps the function's code.
+
+So the target DLLs are an earlier state than that copy, but not the unpacker's
+output either: their header checksums do not match (above), and `mhl.dll` carries
+community URLs. What else was changed in them (a translation patch is likely:
+hypothesis) is not known; a difference found later between compiled code and the
+target in data or strings may be such a change, to be logged here.
+
 Consequences:
 
 - A byte-for-byte target needs a fixed file: these dumps, by SHA-1. Another dump of
