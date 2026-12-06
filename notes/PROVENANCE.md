@@ -25,5 +25,8 @@ Nothing reused yet. Rules for what `notes/REFERENCES.md` lists:
   fact only when the code of this client confirms it.
 - A project without a license (for example a naming database published without
   one): nothing is copied from it without the owner's approval, logged here.
+- [yamahuser/mhfz-decomp](https://github.com/yamahuser/mhfz-decomp) (no license):
+  the owner approved on 2026-12-06 the use of its function names as hints. Nothing
+  taken from it yet; each use is logged here with its commit.
 - No code of a server emulator is copied; the protocol knowledge it documents can
   be cited with its file and commit.
