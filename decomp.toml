@@ -21,11 +21,11 @@ file = "mhfo-hd.dll"
 file = "mhfo.dll"
 
 # Visual C++ 2010 SP1 (cl.exe 16.00.40219.01), built from the user's media by
-# tools/msvc10_extract.py. Flags proven on four functions of mhf.exe only, with
-# /GL and link /LTCG (notes/COMPILER.md); the other modules are not probed.
+# tools/msvc10_extract.py. Flags proven on functions of mhf.exe only, with /GL
+# and link /LTCG (notes/COMPILER.md); the other modules are not probed.
 [compiler]
 path = "build/compilers/msvc10sp1/bin/cl.exe"
-flags = "/O1 /Oy-"
+flags = "/O1 /Oi /Oy- /EHsc"
 
 [paths]
 objdiff_cli = "build/tools/objdiff-cli"
