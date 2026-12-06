@@ -57,7 +57,7 @@
 0040143A function ?_Getcat@?$ctype@D@std@@SAIPAPBVfacet@locale@2@PBV42@@Z
 00445288 data ?id@?$ctype@D@std@@2V0locale@2@A
 004495F4 data ?_Psave@?$_Facetptr@V?$ctype@D@std@@@std@@2PBVfacet@locale@2@B
-004014D0 function ?_Init@?$ctype@D@std@@IAEXABV_Locinfo@2@@Z
+004014D0 function ?_Init@?$ctype@D@std@@IAEXABV_Locinfo@2@@Z free
 0043A4E4 data ??_7runtime_error@std@@6B@
 0043DB14 data ??_7?$ctype@D@std@@6B@
 0043F1B8 data __TI2?AVruntime_error@std@@
@@ -106,10 +106,20 @@
 00406F37 function ?uncaught_exception@std@@YA_NXZ
 00439D85 function __ehhandler$?_Osfx@?$basic_ostream@DU?$char_traits@D@std@@@std@@QAEXXZ
 00405561 function ?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEXII@Z pinned
-0040162F function ??0system_error@std@@QAE@Verror_code@1@PBD@Z
+0040162F function ??0system_error@std@@QAE@Verror_code@1@PBD@Z free
 004063FA function ?iostream_category@std@@YAABVerror_category@1@XZ
 00439B96 function __ehhandler$?_Copy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEXII@Z
 0043DB48 data ??_7failure@ios_base@std@@6B@
 0043F214 data __TI4?AVfailure@ios_base@std@@
 00405A65 function ??$_Allocate@D@std@@YAPADIPAD@Z pinned
 0043DA58 data ??_7ios_base@std@@6B@
+00401377 function ??1locale@std@@QAE@XZ pinned
+0043DB3C data ??_7system_error@std@@6B@
+004012EE function ?_Decref@facet@locale@std@@QAEPAV123@XZ pinned
+# Inlined everywhere in the original (no address); without a native caller the linker
+# keeps them out of line in this partial link (notes/COMPILER.md).
+- function ??0bad_alloc@std@@QAE@PBD@Z pinned
+- function ??_Glocale@std@@QAEPAXI@Z pinned
+00406ECA function ?_Lock@_Mutex@std@@QAEXXZ
+00406ED3 function ?_Unlock@_Mutex@std@@QAEXXZ
+0043A490 data ?_BADOFF@std@@3_JB

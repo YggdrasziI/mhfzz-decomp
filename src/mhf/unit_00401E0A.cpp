@@ -47,7 +47,7 @@ int func_00401E6F(char *line) {
         }
         lstrcpy(D_00449190->unk182C, func_00401D40(D_0043D8A8));
         sprintf_s(D_00449190->unk186C, 0x40, D_0043D8D0, D_0043D8CC);
-        break;
+        return 1;
     case 1:
         D_00449190->unk1824 = func_00401D69(D_0043D8C0);
         if (D_00449190->unk1824 == NULL) {
@@ -64,7 +64,7 @@ int func_00401E6F(char *line) {
         }
         lstrcpy(D_00449190->unk182C, func_00401D40(D_0043D8C0));
         sprintf_s(D_00449190->unk186C, 0x40, D_0043D8EC, D_0043D8CC, D_00449190->unk1820 + 1);
-        break;
+        return 1;
     default:
         func_00401894(0x10, func_004018BF(0x3F0));
         return 0;
