@@ -19,6 +19,9 @@ nor about exception handling or floating-point flags. `/GS` is on.
   functions are C++ functions. The address names keep working (`?func_00402242@@YAHH@Z`).
 - WinMain has no exception frame although it holds a stream too, in the original and
   in ours.
+- **Register arguments reach variadic functions too**: 0x402B70 (`window`, `font`,
+  `color`, `format`, `...`) gets its two first arguments in `ecx` and `edx`; the
+  plain C++ source gives that with all callers in the link.
 - **Template code is launcher code.** The stream and string functions of the C++
   headers are generated in the launcher with the same flags and register
   conventions of their own; 12 of them are identical so far

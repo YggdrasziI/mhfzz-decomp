@@ -66,6 +66,8 @@ through a pointer by the linker, hence the stubs.
 - **Shared tail in the later block** (0x401AB5): two cases ending with the same call
   merged by the compiler keep the call in the first block; the original has it in
   the second, which a `goto` from the first case to a label in the second gives.
+- **Where the shared `return 0` sits** (0x402DA5): a `case` that ends with `return 0;`
+  instead of `break;` keeps the `xor eax, eax` in its block; the other cases jump to it.
 - **A name the tool does not know**: `link_compare.py -v` lists the symbols that
   identical instructions reach, with the original address: add them to
   `config/zz/mhf/symbols.txt` (`free` when the original passes arguments in
